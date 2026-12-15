@@ -5,7 +5,7 @@ const PORT = Number(process.env.PORT || 8080);
 const SUPABASE_URL = (process.env.SUPABASE_URL || "").replace(/\/$/, "");
 const WORKER_TOKEN = process.env.DROPSHIP_WORKER_TOKEN || "";
 const WORKER_ID = process.env.WORKER_ID || "c7drop-login-worker";
-const LOGIN_URL = process.env.C7DROP_LOGIN_URL || "https://www.c7drop.com.br/entrar";
+const LOGIN_URL = process.env.C7DROP_LOGIN_URL || "https://www.c7drop.com.br/minha-conta/";
 const POLL_MS = Number(process.env.POLL_INTERVAL_MS || 20000);
 let busy = false;
 let lastRun = null;
@@ -49,7 +49,8 @@ async function verifyLogin(credentials) {
   const page = await context.newPage();
   try {
     await page.goto(LOGIN_URL, { waitUntil: "domcontentloaded", timeout: 45000 });
-    const email = page.locator('input[type="email"], input[name*="email" i], input[placeholder*="email" i]').first();
+    const loginPath = new URL(page.url()).pathname;
+    const email = page.locator('input[type="email"], input#username, input[name="username"], input[name="log"], input[autocomplete="username"], input[name*="email" i], input[placeholder*="email" i]').first();
     const password = page.locator('input[type="password"]').first();
     await email.waitFor({ state: "visible", timeout: 20000 });
     await email.fill(credentials.email);
@@ -64,15 +65,15 @@ async function verifyLogin(credentials) {
     }
 
     const currentUrl = new URL(page.url());
-    const stillOnLogin = await page.locator('input[type="password"]').count() > 0 && /\/entrar\/?$/i.test(currentUrl.pathname);
+    const stillOnLogin = await page.locator('input[type="password"]').count() > 0;
     const bodyText = (await page.locator("body").innerText().catch(() => "")).slice(0, 6000);
     const successText = /minha conta|meus pedidos|sair|minha área|minha area|olá[,! ]/i.test(bodyText);
-    const successUrl = !/\/entrar\/?$/i.test(currentUrl.pathname);
+    const successUrl = currentUrl.pathname !== loginPath;
     if (!stillOnLogin && (successText || successUrl)) {
       return { status: "connected", message: "Login validado com sucesso no site oficial da C7Drop.", metadata: { url: currentUrl.href, verified_at: new Date().toISOString() } };
     }
 
-    const invalidText = /senha incorreta|email ou senha|credenciais inválidas|credenciais invalidas|usuário não encontrado|usuario nao encontrado|não encontramos sua conta|nao encontramos sua conta/i.test(bodyText);
+    const invalidText = /senha incorreta|senha que você digitou|senha que voce digitou|email ou senha|credenciais inválidas|credenciais invalidas|usuário não encontrado|usuario nao encontrado|não encontramos sua conta|nao encontramos sua conta/i.test(bodyText);
     if (invalidText) {
       return { status: "invalid_credentials", message: "A C7Drop recusou o e-mail ou a senha informados. Confira os dados e tente novamente.", metadata: { url: currentUrl.href } };
     }
