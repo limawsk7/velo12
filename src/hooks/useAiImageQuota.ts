@@ -42,15 +42,7 @@ export const useAiImageQuota = () => {
       return;
     }
 
-    const [assinatura, perfil, consumo] = await Promise.all([
-      supabase
-        .from("subscriptions")
-        .select("plan,status")
-        .eq("user_id", user.id)
-        .in("status", ["active", "authorized", "trialing", "trial"])
-        .order("updated_at", { ascending: false, nullsFirst: false })
-        .limit(1)
-        .maybeSingle(),
+    const [perfil, consumo] = await Promise.all([
       supabase.from("profiles").select("plano").eq("user_id", user.id).maybeSingle(),
       supabase
         .from("ai_image_generations")
@@ -59,7 +51,13 @@ export const useAiImageQuota = () => {
         .gte("created_at", inicioDoMesISO()),
     ]);
 
-    const plano = normalizePlanName(assinatura.data?.plan ?? perfil.data?.plano);
+    if (perfil.error || !perfil.data || consumo.error || consumo.count === null) {
+      console.error("[useAiImageQuota] não foi possível confirmar plano/consumo", perfil.error ?? consumo.error);
+      setQuota({ restantes: 0, usadas: 0, ilimitado: false, carregando: false });
+      return;
+    }
+
+    const plano = normalizePlanName(perfil.data.plano);
     const limite = PLAN_LIMITS[plano].aiImagesPerMonth;
     const usadas = consumo.count ?? 0;
 
