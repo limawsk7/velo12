@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useOutletContext, useSearchParams } from "react-router-dom";
-import { ArrowLeft, BadgeCheck, Bell, CheckCircle2, ChevronDown, CreditCard, FlaskConical, Loader2, Lock, MessageCircle, Plug, Search, Shield, Sparkles, Store, Trash2, User, Zap } from "lucide-react";
+import { ArrowLeft, BadgeCheck, Bell, CheckCircle2, ChevronDown, CreditCard, FlaskConical, Loader2, Lock, MessageCircle, Plug, Search, Shield, Trash2, User, Zap } from "lucide-react";
 import { useProfile } from "@/lib/profileContext";
 import { useAuth } from "@/contexts/AuthContext";
 import { isAdminEmail } from "@/lib/adminAccess";
@@ -12,7 +12,6 @@ import { PremiumActionButton } from "@/components/PremiumActionButton";
 import SupportTab from "@/components/dashboard/SupportTab";
 import UpgradeLimitModal from "@/components/UpgradeLimitModal";
 import { usePlanLimits } from "@/hooks/usePlanLimits";
-import { fetchUserProjects, type UserProject } from "@/lib/userProjects";
 import { veloToast } from "@/components/ui/velo-toast";
 import { startMercadoLivreOAuth } from "@/lib/mercadoLivreOAuth";
 import { salvarRetornoMl } from "@/lib/mlOauthRetorno";
@@ -32,7 +31,6 @@ import {
 
 type TabId =
   | "Perfil"
-  | "Minhas Lojas"
   | "Integrações"
   | "Plano"
   | "Notificações"
@@ -41,7 +39,6 @@ type TabId =
 
 const NAV: { id: TabId; icon: typeof User }[] = [
   { id: "Perfil", icon: User },
-  { id: "Minhas Lojas", icon: Store },
   { id: "Integrações", icon: Plug },
   { id: "Plano", icon: CreditCard },
   { id: "Notificações", icon: Bell },
@@ -180,7 +177,6 @@ const SettingsPage = () => {
             </div>
           )}
           {tab === "Perfil" && <ProfileTab />}
-          {tab === "Minhas Lojas" && <StoresTab />}
           {tab === "Integrações" && <IntegrationsTab />}
           {tab === "Plano" && <PlanTab />}
           {tab === "Notificações" && <NotificationsTab />}
@@ -628,125 +624,6 @@ const formatProjectDate = (value: string) =>
 /* Os projetos (lojas completas e páginas de venda) moram no Supabase, em
    user_projects. Antes esta aba lia uma lista do localStorage escrita pelo
    onboarding, então quem criava página com IA continuava vendo "nenhuma loja". */
-const StoresTab = () => {
-  const navigate = useNavigate();
-  const { user } = useAuth();
-  const [projects, setProjects] = useState<UserProject[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [erro, setErro] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!user?.id) {
-      setProjects([]);
-      setLoading(false);
-      return;
-    }
-
-    let active = true;
-    setLoading(true);
-    setErro(null);
-
-    void (async () => {
-      try {
-        const data = await fetchUserProjects();
-        if (!active) return;
-        setProjects(
-          [...data].sort(
-            (a, b) => new Date(b.last_edited_at).getTime() - new Date(a.last_edited_at).getTime(),
-          ),
-        );
-      } catch (error) {
-        console.error("Falha ao carregar projetos:", error);
-        if (active) setErro("Não foi possível carregar suas lojas agora.");
-      } finally {
-        if (active) setLoading(false);
-      }
-    })();
-
-    return () => {
-      active = false;
-    };
-  }, [user?.id]);
-
-  return (
-    <div>
-      <h2 className="text-[18px] font-semibold text-[#0A0A0A] dark:text-white">Minhas lojas</h2>
-      <p className="mt-1 text-[13px] text-[#737373] dark:text-zinc-400">
-        Lojas completas e páginas de venda criadas pela sua conta.
-      </p>
-
-      <div className="mt-5 space-y-2.5">
-        {loading ? (
-          <div className="flex items-center gap-2 py-10 text-[13px] text-[#9A9A9A]">
-            <Loader2 size={14} className="animate-spin" />
-            Carregando suas lojas...
-          </div>
-        ) : erro ? (
-          <div className="rounded-2xl border border-[#F0D2D2] bg-[#FEF6F6] p-5 text-[13px] text-[#B42318] dark:border-red-500/20 dark:bg-red-500/10 dark:text-red-300">
-            {erro}
-          </div>
-        ) : projects.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-[#D8DEE9] bg-[#F8FAFC] p-6 text-center dark:border-zinc-800 dark:bg-zinc-950">
-            <p className="text-[13px] font-medium text-[#111113] dark:text-white">Nenhuma loja criada ainda.</p>
-            <p className="mt-1 text-[12.5px] text-[#697386] dark:text-zinc-400">
-              Crie uma loja completa ou uma página de venda com IA para ela aparecer aqui.
-            </p>
-            <button
-              type="button"
-              onClick={() => navigate("/dashboard/minha-loja")}
-              className="mt-4 inline-flex h-9 items-center justify-center rounded-[9px] bg-[#2563EB] px-4 text-[12.5px] font-medium text-white transition hover:bg-[#1D4ED8] dark:bg-[#2563EB] dark:text-white dark:hover:bg-[#1D4ED8]"
-            >
-              Criar projeto
-            </button>
-          </div>
-        ) : (
-          projects.map((project) => {
-            const isLoja = project.tipo_projeto === "loja_completa";
-            const publicado = project.status === "publicado";
-            return (
-              <button
-                key={project.id}
-                type="button"
-                onClick={() =>
-                  navigate(`/minha-loja/editor/${project.id}`, {
-                    state: { projectId: project.id, sourceId: project.source_id },
-                  })
-                }
-                className="flex w-full items-center gap-3 rounded-2xl border border-[#E5E5E5] p-4 text-left transition hover:border-[#111113] dark:border-zinc-800 dark:bg-zinc-950 dark:hover:border-white/40 sm:p-5"
-              >
-                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[12px] bg-[#F4F4F5] text-[#6B6B70] dark:bg-white/5 dark:text-zinc-300">
-                  {isLoja ? <Store size={17} /> : <Sparkles size={17} />}
-                </span>
-
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[13.5px] font-medium text-[#0A0A0A] dark:text-white">
-                    {project.nome || (isLoja ? "Minha loja" : "Página de venda")}
-                  </span>
-                  <span className="mt-0.5 block truncate text-[11.5px] text-[#9A9A9A] dark:text-zinc-500">
-                    {isLoja ? "Loja completa" : "Página de venda"} · editada em{" "}
-                    {formatProjectDate(project.last_edited_at)}
-                  </span>
-                </span>
-
-                <span
-                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold ${
-                    publicado
-                      ? "bg-[#ECFDF3] text-[#15803D] dark:bg-emerald-500/15 dark:text-emerald-300"
-                      : "bg-[#F4F4F5] text-[#6B6B70] dark:bg-white/10 dark:text-zinc-300"
-                  }`}
-                >
-                  <span className="h-1.5 w-1.5 rounded-full bg-current" />
-                  {publicado ? "Publicada" : "Rascunho"}
-                </span>
-              </button>
-            );
-          })
-        )}
-      </div>
-    </div>
-  );
-};
-
 type Integration = { platform: string; label: string; connected: boolean; loading?: boolean; comingSoon?: boolean };
 
 const IntegrationsTab = () => {
