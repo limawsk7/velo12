@@ -51,7 +51,6 @@ const ML_CATEGORIES: Record<string, string> = {
 const ALI_KEYWORDS: Record<string, string> = {
   "Eletrônicos": "electronics",
   "Games": "video games",
-  "Games": "video games",
   "Automotivo": "car accessories",
   "Bebê": "baby",
   "Beleza": "beauty",
@@ -148,42 +147,6 @@ async function fetchProduct(productId: string, token: string): Promise<MlProduct
   return product;
 }
 
-type ProductItem = {
-  item_id: string;
-  price: number;
-  currency_id: string;
-  permalink?: string;
-};
-
-async function fetchProductItems(productId: string, token: string): Promise<ProductItem[]> {
-  const res = await fetch(
-    `https://api.mercadolibre.com/products/${productId}/items?limit=20`,
-    { headers: { Authorization: `Bearer ${token}` } },
-  );
-  if (!res.ok) {
-    console.error(`[sync-trending] product items ${productId} status:`, res.status);
-    return [];
-  }
-  const data = await res.json();
-  const rows = (data?.results ?? []) as any[];
-  if (!rows.length) console.warn(`[sync-trending] product ${productId} sem ofertas; response keys:`, Object.keys(data ?? {}));
-  return rows
-    .map((r) => ({
-      item_id: String(r.item_id ?? r.id ?? ""),
-      price: Number(r.price ?? r.sale_price ?? 0),
-      currency_id: String(r.currency_id ?? ""),
-      permalink: r.permalink,
-    }))
-    .filter((r) => r.currency_id === "BRL" && Number.isFinite(r.price) && r.price > 0);
-}
-
-function median(nums: number[]): number {
-  const s = [...nums].sort((a, b) => a - b);
-  const n = s.length;
-  if (n === 0) return 0;
-  return n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2;
-}
-
 async function fetchItem(itemId: string, token: string): Promise<MlProduct | null> {
   const res = await fetch(`https://api.mercadolibre.com/items/${itemId}`, {
     headers: { Authorization: `Bearer ${token}` },
@@ -212,12 +175,6 @@ function extractImages(p: MlProduct): string[] {
   return (p.pictures ?? [])
     .map((x) => (x.url ?? "").replace("http://", "https://"))
     .filter(Boolean);
-}
-
-// Estima vendas do mês pela posição no ranking (fallback quando não há histórico).
-// Posição 1 = topo → ~1000; decai suavemente.
-function estimateMonthlyFromRank(rank: number): number {
-  return Math.max(50, Math.round(1200 * Math.pow(0.9, rank - 1)));
 }
 
 // ---- AliExpress ----------------------------------------------------------
