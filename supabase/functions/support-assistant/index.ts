@@ -229,7 +229,7 @@ async function chamarGemini(key: string, contents: Content[], system = SYSTEM, s
   // Até 2 tentativas, só para 429/5xx (sobrecarga passageira).
   let r: Response | null = null;
   for (let t = 0; t < 2; t++) {
-    if (t) await new Promise((ok) => setTimeout(ok, 2000 + Math.random() * 500));
+    if (t) await new Promise((ok) => setTimeout(ok, 1000));
     r = await chamarGeminiUmaVez(key, contents, system, soTexto);
     if (r.ok || (r.status !== 429 && r.status < 500)) return r;
   }
@@ -237,21 +237,31 @@ async function chamarGemini(key: string, contents: Content[], system = SYSTEM, s
 }
 
 async function chamarGeminiUmaVez(key: string, contents: Content[], system = SYSTEM, soTexto = false) {
-  const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", "x-goog-api-key": key },
-    body: JSON.stringify({
-      systemInstruction: { parts: [{ text: system }] },
-      contents, tools: TOOLS,
-      // Na última rodada o modelo é obrigado a escrever a resposta; antes ele podia
-      // gastar todas as rodadas consultando ferramentas e terminar sem texto.
-      ...(soTexto ? { toolConfig: { functionCallingConfig: { mode: "NONE" } } } : {}),
-      // O "pensamento" do modelo conta no mesmo teto de saída; sem limitar o
-      // raciocínio, perguntas longas gastavam tudo pensando e voltavam sem texto.
-      generationConfig: { temperature: 0.4, maxOutputTokens: 1500, thinkingConfig: { thinkingLevel: "low" } },
-    }),
-  });
-  return r;
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 15_000);
+  try {
+    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-goog-api-key": key },
+      signal: controller.signal,
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: system }] },
+        contents, tools: TOOLS,
+        ...(soTexto ? { toolConfig: { functionCallingConfig: { mode: "NONE" } } } : {}),
+        generationConfig: { temperature: 0.4, maxOutputTokens: 1500, thinkingConfig: { thinkingLevel: "low" } },
+      }),
+    });
+    return r;
+  } catch (error) {
+    if (error instanceof Error && error.name === "AbortError") {
+      return new Response(JSON.stringify({ error: "O assistente demorou para responder. Tente enviar novamente." }), {
+        status: 504, headers: { "Content-Type": "application/json" },
+      });
+    }
+    throw error;
+  } finally {
+    clearTimeout(timeout);
+  }
 }
 
 Deno.serve(async (req) => {
@@ -476,7 +486,7 @@ async function responderTicket(admin: SupabaseClient, req: Request, token: strin
 
   // Espera o cliente terminar de digitar: quem manda 3 mensagens seguidas recebe
   // UMA resposta (as chamadas das mensagens anteriores param em "nao_e_a_ultima").
-  await new Promise((ok) => setTimeout(ok, 8000));
+  await new Promise((ok) => setTimeout(ok, 1200));
 
   const { data: ticket } = await admin.from("support_tickets")
     .select("id,user_id,status,ai_paused,needs_human").eq("id", ticketId).maybeSingle();
