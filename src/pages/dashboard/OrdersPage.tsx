@@ -1857,7 +1857,7 @@ const OrdersPage = () => {
     queryKey: ["c7drop-account", user?.id],
     queryFn: fetchC7DropAccountStatus,
     enabled: !!user?.id && useBotPurchase,
-    refetchInterval: 60_000,
+    refetchInterval: 15_000,
   });
 
   const c7DropAccountMutation = useMutation({
