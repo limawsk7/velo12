@@ -103,20 +103,55 @@ async function getMlSellerToken(supabase: any): Promise<string | null> {
   return tok;
 }
 
-type HighlightEntry = { id: string; position: number; type: "PRODUCT" | "ITEM" | "USER_PRODUCT" };
+type HighlightEntry = {
+  id: string;
+  position: number;
+  type: "PRODUCT" | "ITEM" | "USER_PRODUCT";
+  rankingCategoryId?: string;
+};
 
-async function fetchHighlights(categoryId: string, token: string): Promise<HighlightEntry[]> {
+async function fetchHighlightsForCategory(categoryId: string, token: string): Promise<HighlightEntry[]> {
   const res = await fetch(
     `https://api.mercadolibre.com/highlights/MLB/category/${categoryId}`,
     { headers: { Authorization: `Bearer ${token}` } },
   );
   if (!res.ok) {
-    console.error(`[sync-trending] highlights ${categoryId} status:`, res.status);
+    console.warn(`[sync-trending] highlights ${categoryId} status:`, res.status);
     return [];
   }
   const data = await res.json();
-  const arr = (data?.content ?? []) as HighlightEntry[];
-  return arr.filter((x) => ["PRODUCT", "ITEM", "USER_PRODUCT"].includes(x.type)).slice(0, TOP_N_PER_CATEGORY);
+  return ((data?.content ?? []) as HighlightEntry[])
+    .filter((entry) => ["PRODUCT", "ITEM", "USER_PRODUCT"].includes(entry.type))
+    .map((entry) => ({ ...entry, rankingCategoryId: categoryId }));
+}
+
+async function fetchHighlights(categoryId: string, token: string): Promise<HighlightEntry[]> {
+  // Primeiro tenta a categoria principal. Se não houver ranking, consulta
+  // subcategorias reais e agrega os melhores colocados de cada uma.
+  const direct = await fetchHighlightsForCategory(categoryId, token);
+  if (direct.length) return direct.slice(0, TOP_N_PER_CATEGORY);
+
+  const categoryResponse = await fetch(`https://api.mercadolibre.com/categories/${categoryId}`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (!categoryResponse.ok) return [];
+  const categoryData = await categoryResponse.json();
+  const children = (categoryData?.children_categories ?? [])
+    .slice()
+    .sort((a: any, b: any) => Number(b.total_items_in_this_category ?? 0) - Number(a.total_items_in_this_category ?? 0))
+    .slice(0, 8);
+
+  const childResults = await Promise.all(
+    children.map((child: any) => fetchHighlightsForCategory(String(child.id), token)),
+  );
+  const unique = new Map<string, HighlightEntry>();
+  for (const entry of childResults.flat()) {
+    const previous = unique.get(entry.id);
+    if (!previous || entry.position < previous.position) unique.set(entry.id, entry);
+  }
+  return Array.from(unique.values())
+    .sort((a, b) => a.position - b.position)
+    .slice(0, TOP_N_PER_CATEGORY);
 }
 
 type MlProduct = {
@@ -490,7 +525,7 @@ Deno.serve(async (req) => {
               sold_quantity_month_estimate: soldMonthEstimate,
               stock_quantity: typeof prod.available_quantity === "number" ? prod.available_quantity : null,
               rank_position: hi.position,
-              ranking_category_id: mlCatId,
+              ranking_category_id: hi.rankingCategoryId ?? mlCatId,
               ranking_type: "BEST_SELLER",
               rating: null,
               match_confidence: confidence,
