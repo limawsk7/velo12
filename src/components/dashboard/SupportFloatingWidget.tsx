@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { useLocation } from "react-router-dom";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
   ArrowUp,
@@ -74,6 +75,8 @@ const announceSupportReply = (message: SupportMessage) => {
 };
 
 const SupportFloatingWidget = () => {
+  const location = useLocation();
+  const isAvatarPage = location.pathname === "/dashboard/avatares";
   const { user } = useAuth();
   const { nome } = useProfile();
   const { plan } = usePlan();
@@ -385,7 +388,11 @@ const SupportFloatingWidget = () => {
   };
 
   return (
-    <div className="fixed bottom-[calc(88px+env(safe-area-inset-bottom))] right-4 z-[70] md:bottom-5 md:right-5">
+    <div className={`fixed right-4 z-[70] md:right-5 ${
+      isAvatarPage
+        ? "bottom-[calc(112px+env(safe-area-inset-bottom))] md:bottom-24"
+        : "bottom-[calc(88px+env(safe-area-inset-bottom))] md:bottom-5"
+    }`}>
       <AnimatePresence>
         {open && (
           <motion.section
