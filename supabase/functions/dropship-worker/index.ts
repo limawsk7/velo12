@@ -226,9 +226,15 @@ function timingSafeEqual(a: string, b: string) {
 }
 
 async function encryptionKey() {
-  const secret = Deno.env.get("C7DROP_CREDENTIALS_ENCRYPTION_KEY");
-  if (!secret) throw new Error("C7DROP_CREDENTIALS_ENCRYPTION_KEY nao configurado");
-  const digest = await crypto.subtle.digest("SHA-256", encoder.encode(secret));
+  // Mesma chave e derivação do c7drop-account para descriptografar
+  // credenciais já salvas, mesmo quando a chave dedicada não existe.
+  const secret =
+    Deno.env.get("C7DROP_CREDENTIALS_ENCRYPTION_KEY") ??
+    Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ??
+    Deno.env.get("DB_SERVICE_ROLE_KEY");
+  if (!secret) throw new Error("Chave de criptografia não configurada no servidor");
+  const material = "fornece-cloud:c7drop-credentials:v1:" + secret;
+  const digest = await crypto.subtle.digest("SHA-256", encoder.encode(material));
   return crypto.subtle.importKey("raw", digest, "AES-GCM", false, ["decrypt"]);
 }
 
