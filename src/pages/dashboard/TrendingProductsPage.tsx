@@ -488,13 +488,31 @@ const TrendingProductsPage = () => {
       setError(null);
       setLoading(true);
 
-      const { data, error: rpcError } = await (supabase as unknown as TrendingProductsRpcClient).rpc("get_trending_products", {
+      let { data, error: rpcError } = await (supabase as unknown as TrendingProductsRpcClient).rpc("get_trending_products", {
         niche,
         period,
         sort_by: sortBy,
         page,
         page_size: PAGE_SIZE,
       });
+
+      // Se o ranking ainda estiver vazio, o administrador inicia a primeira coleta.
+      if (!rpcError && (!data || data.length === 0) && isAdmin) {
+        const { error: syncError } = await supabase.functions.invoke("sync-trending-products", { body: {} });
+        if (syncError) {
+          console.warn("[trending-products] falha na sincronização inicial:", syncError.message);
+        } else {
+          const refreshed = await (supabase as unknown as TrendingProductsRpcClient).rpc("get_trending_products", {
+            niche,
+            period,
+            sort_by: sortBy,
+            page,
+            page_size: PAGE_SIZE,
+          });
+          data = refreshed.data;
+          rpcError = refreshed.error;
+        }
+      }
 
       if (!mounted) return;
 
@@ -514,7 +532,7 @@ const TrendingProductsPage = () => {
     return () => {
       mounted = false;
     };
-  }, [niche, page, sortBy]);
+  }, [isAdmin, niche, page, sortBy]);
 
   const resetPage = () => setPage(1);
 
@@ -616,13 +634,29 @@ const TrendingProductsPage = () => {
   const refresh = async () => {
     setError(null);
 
-    const { data, error: rpcError } = await (supabase as unknown as TrendingProductsRpcClient).rpc("get_trending_products", {
+    let { data, error: rpcError } = await (supabase as unknown as TrendingProductsRpcClient).rpc("get_trending_products", {
       niche,
       period,
       sort_by: sortBy,
       page,
       page_size: PAGE_SIZE,
     });
+
+    if (!rpcError && (!data || data.length === 0) && isAdmin) {
+      const { error: syncError } = await supabase.functions.invoke("sync-trending-products", { body: {} });
+      if (syncError) console.warn("[trending-products] falha ao atualizar ranking:", syncError.message);
+      else {
+        const refreshed = await (supabase as unknown as TrendingProductsRpcClient).rpc("get_trending_products", {
+          niche,
+          period,
+          sort_by: sortBy,
+          page,
+          page_size: PAGE_SIZE,
+        });
+        data = refreshed.data;
+        rpcError = refreshed.error;
+      }
+    }
 
     if (rpcError) {
       setError(rpcError.message || "Não foi possível atualizar o ranking.");
