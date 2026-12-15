@@ -502,6 +502,20 @@ const TrendingProductsPage = () => {
         }
       }
 
+      const { data: trendData, error: trendError } = await (supabase as any)
+        .from("trending_search_trends")
+        .select("keyword,category,trend_group,source_url")
+        .order("collected_at", { ascending: false })
+        .limit(120);
+      if (!trendError && trendData) {
+        const uniqueTrends = new Map<string, { keyword: string; category: string | null; trend_group: string; source_url: string | null }>();
+        for (const row of trendData) {
+          const key = `${row.keyword}|${row.category}|${row.trend_group}`;
+          if (!uniqueTrends.has(key)) uniqueTrends.set(key, row);
+        }
+        if (mounted) setWeeklyTrends(Array.from(uniqueTrends.values()).slice(0, 36));
+      }
+
       if (!mounted) return;
 
       if (rpcError) {
