@@ -107,7 +107,7 @@ const SettingsPage = () => {
         <div className="flex items-center justify-between gap-2 md:block">
           <div className="mb-6 hidden items-center gap-2 px-3 text-lg font-semibold md:flex">
             <img src="/logo.png" alt="" className="size-7 object-contain" />
-            Velo
+            Fornece Cloud
           </div>
           <Link
             to={returnTo ?? "/dashboard"}
@@ -608,7 +608,7 @@ const LegacyStoresTab = () => (
     <div className="p-4 rounded-2xl border border-[#E5E5E5] dark:border-zinc-800 dark:bg-zinc-950 sm:p-5">
       <div className="flex items-center justify-between mb-3">
         <div className="flex items-center gap-2.5">
-          <p className="font-normal text-[#0A0A0A] dark:text-white">Velo</p>
+          <p className="font-normal text-[#0A0A0A] dark:text-white">Fornece Cloud</p>
           <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-black text-white font-semibold dark:bg-white dark:text-black">Ativa</span>
         </div>
       </div>
