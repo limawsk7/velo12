@@ -395,6 +395,7 @@ const TrendingProductsPage = () => {
   const { user, role } = useAuth();
   const [products, setProducts] = useState<TrendingProduct[]>([]);
   const [weeklyTrends, setWeeklyTrends] = useState<Array<{ keyword: string; category: string | null; trend_group: string; source_url: string | null }>>([]);
+  const [weeklyTrendsExpanded, setWeeklyTrendsExpanded] = useState(false);
   const [niche, setNiche] = useState<string | null>(null);
   const period: Period = "week";
 
@@ -794,28 +795,46 @@ const TrendingProductsPage = () => {
 
 
           {weeklyTrends.length > 0 ? (
-            <section className="border-b border-white/[0.07] bg-[#121927] px-7 py-5">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <h2 className="text-[15px] font-semibold text-white">Tendências da semana</h2>
-                  <p className="mt-1 text-[12px] text-white/60">Termos mais procurados no Mercado Livre, separados do ranking de vendas</p>
+            <section className="border-b border-white/[0.07] bg-[#121927] px-7 py-3">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <h2 className="text-[14px] font-semibold text-white">Tendências da semana</h2>
+                  <p className="mt-0.5 text-[12px] text-white/60">Termos mais procurados no Mercado Livre, separados do ranking de vendas</p>
                 </div>
-                <span className="rounded-full border border-blue-400/20 bg-blue-500/10 px-3 py-1 text-[11px] font-semibold text-blue-300">Atualização semanal · Mercado Livre</span>
+                <div className="flex shrink-0 items-center gap-2">
+                  <span className="rounded-full border border-blue-400/20 bg-blue-500/10 px-3 py-1 text-[10px] font-semibold text-blue-300">Atualização semanal · Mercado Livre</span>
+                  <button
+                    type="button"
+                    onClick={() => setWeeklyTrendsExpanded((value) => !value)}
+                    aria-expanded={weeklyTrendsExpanded}
+                    className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-white/10 bg-[#1A2231] px-3 text-[11px] font-semibold text-white/85 transition hover:border-blue-400/40 hover:bg-[#202B3D]"
+                  >
+                    {weeklyTrendsExpanded ? "Recolher" : "Ver tendências"}
+                    <ChevronDown size={14} className={weeklyTrendsExpanded ? "rotate-180 transition-transform" : "transition-transform"} />
+                  </button>
+                </div>
               </div>
-              <div className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-                {weeklyTrends.slice(0, 12).map((trend, index) => (
-                  <a key={`${trend.keyword}-${trend.category}-${index}`} href={trend.source_url ?? "#"} target="_blank" rel="noreferrer"
-                    className="flex min-w-0 items-center justify-between gap-3 rounded-[10px] border border-white/[0.08] bg-[#1A2231] px-3 py-2.5 transition hover:border-blue-400/50 hover:bg-[#202B3D]">
-                    <span className="min-w-0">
-                      <span className="block truncate text-[12px] font-semibold text-white">{trend.keyword}</span>
-                      <span className="mt-0.5 block truncate text-[10px] text-white/55">{trend.category ?? "Brasil"}</span>
-                    </span>
-                    <span className="shrink-0 text-[10px] font-semibold text-[#2563EB]">
-                      {trend.trend_group === "fastest_growing" ? "Em crescimento" : trend.trend_group === "most_wanted" ? "Mais buscado" : "Popular"}
-                    </span>
-                  </a>
-                ))}
-              </div>
+              {weeklyTrendsExpanded ? (
+                <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                  {weeklyTrends.slice(0, 36).map((trend, index) => (
+                    <a
+                      key={`${trend.keyword}-${trend.category}-${index}`}
+                      href={trend.source_url ?? "#"}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="flex min-w-0 items-center justify-between gap-3 rounded-[10px] border border-white/[0.08] bg-[#1A2231] px-3 py-2.5 transition hover:border-blue-400/50 hover:bg-[#202B3D]"
+                    >
+                      <span className="min-w-0">
+                        <span className="block truncate text-[12px] font-semibold text-white">{trend.keyword}</span>
+                        <span className="mt-0.5 block truncate text-[10px] text-white/55">{trend.category ?? "Brasil"}</span>
+                      </span>
+                      <span className="shrink-0 text-[10px] font-semibold text-blue-300">
+                        {trend.trend_group === "fastest_growing" ? "Em crescimento" : trend.trend_group === "most_wanted" ? "Mais buscado" : "Popular"}
+                      </span>
+                    </a>
+                  ))}
+                </div>
+              ) : null}
             </section>
           ) : null}
 
