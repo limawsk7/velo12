@@ -911,18 +911,18 @@ const FilterDropdown = ({
     <button
       type="button"
       onClick={onToggle}
-      className="inline-flex h-9 w-full items-center justify-between gap-2 rounded-full border border-black/[0.08] bg-white px-3 text-[10.5px] font-semibold text-[#151515] shadow-[0_8px_18px_rgba(17,17,17,0.035)] backdrop-blur-sm transition-all duration-200 hover:border-black/15 md:h-9 md:px-3.5 md:text-[12px]"
+      className="inline-flex h-9 w-full items-center justify-between gap-2 rounded-full border border-white/15 bg-[#141B28] px-3 text-[10.5px] font-semibold text-white shadow-none transition-all duration-200 hover:border-white/30 md:h-9 md:px-3.5 md:text-[12px]"
     >
       <span className="truncate">
-        <span className="text-[#777771]">{getCompactFilterLabel(label)}</span>
-        <span className="mx-1.5 text-[#C7C7C0]">/</span>
+        <span className="text-[#AAB4C3]">{getCompactFilterLabel(label)}</span>
+        <span className="mx-1.5 text-white/35">/</span>
         {getCompactFilterValue(value)}
       </span>
-      <ChevronDown size={14} strokeWidth={1.8} className={`shrink-0 text-[#777771] transition-transform ${isOpen ? "rotate-180" : ""}`} />
+      <ChevronDown size={14} strokeWidth={1.8} className={`shrink-0 text-[#AAB4C3] transition-transform ${isOpen ? "rotate-180" : ""}`} />
     </button>
 
     {isOpen && (
-      <div className="absolute left-0 top-[calc(100%+8px)] z-30 w-[240px] max-w-[calc(100vw-2rem)] overflow-hidden rounded-[16px] border border-black/[0.08] bg-white p-1.5 shadow-[0_18px_44px_rgba(17,17,17,0.10)]">
+      <div className="absolute left-0 top-[calc(100%+8px)] z-30 w-[240px] max-w-[calc(100vw-2rem)] overflow-hidden rounded-[16px] border border-white/15 bg-[#141B28] p-1.5 shadow-[0_18px_44px_rgba(0,0,0,0.35)]">
         <div className="max-h-[278px] overflow-y-auto overscroll-contain pr-1 [scrollbar-width:thin]">
         {options.map((option) => (
           <button
@@ -931,7 +931,7 @@ const FilterDropdown = ({
             onClick={() => onSelect(option)}
             title={option}
             className={`flex h-9 w-full items-center rounded-[12px] px-3 text-left text-[12px] leading-none transition-colors ${
-              value === option ? "bg-[#F0F0EC] font-semibold text-[#111111]" : "text-[#4B5563] hover:bg-[#F7F7F4]"
+              value === option ? "bg-[#2563EB]/20 font-semibold text-white" : "text-[#D1D5DB] hover:bg-white/10"
             }`}
           >
             <span className="block min-w-0 truncate">{option}</span>
@@ -1512,7 +1512,7 @@ const CatalogoPage = () => {
           </div>
         </div>
       )}
-      <section className="min-w-0 overflow-visible">
+      <section data-velo-catalog-surface className="min-w-0 overflow-visible">
         <>
             <header className="mb-5 flex items-center justify-between gap-3 md:mb-6">
               <div className="flex items-center gap-3 min-w-0">
@@ -1572,7 +1572,7 @@ const CatalogoPage = () => {
                     setCurrentPage(1);
                   }}
                   placeholder="Buscar produto"
-                  className="h-9 w-full rounded-full border border-black/[0.08] bg-white pl-9 pr-3 text-[12px] font-semibold text-[#111111] shadow-[0_8px_18px_rgba(17,17,17,0.035)] outline-none backdrop-blur-sm transition-all duration-200 placeholder:text-[#8E8E87] hover:border-black/15 md:h-9 md:text-[12px]"
+                  className="h-9 w-full rounded-full border border-white/15 bg-[#141B28] pl-9 pr-3 text-[12px] font-semibold text-white shadow-none outline-none transition-all duration-200 placeholder:text-[#9AA6B8] hover:border-white/25 md:h-9 md:text-[12px]"
                 />
               </div>
 
@@ -1620,10 +1620,10 @@ const CatalogoPage = () => {
                   handleCategoryChange(activeCategory === CATEGORIA_FAVORITOS ? CATEGORIA_TODOS : CATEGORIA_FAVORITOS)
                 }
                 aria-pressed={activeCategory === CATEGORIA_FAVORITOS}
-                className={`inline-flex h-9 shrink-0 items-center justify-center gap-2 rounded-full border px-3.5 text-[12px] font-semibold shadow-[0_8px_18px_rgba(17,17,17,0.035)] transition-all duration-200 ${
+                className={`inline-flex h-9 shrink-0 items-center justify-center gap-2 rounded-full border px-3.5 text-[12px] font-semibold shadow-none transition-all duration-200 ${
                   activeCategory === CATEGORIA_FAVORITOS
                     ? "border-[#2563EB] bg-[#2563EB] text-white hover:bg-[#1D4ED8]"
-                    : "border-black/[0.08] bg-white text-[#151515] hover:border-black/15 hover:bg-[#F7F7F4]"
+                    : "border-white/15 bg-[#141B28] text-white hover:border-white/30 hover:bg-[#1B2534]"
                 }`}
               >
                 <Heart
