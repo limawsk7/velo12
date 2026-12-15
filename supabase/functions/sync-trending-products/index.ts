@@ -123,6 +123,9 @@ type MlProduct = {
   pictures?: Array<{ url?: string }>;
   attributes?: Array<{ id?: string; value_name?: string }>;
   domain_id?: string;
+  sold_quantity?: number;
+  buy_box_winner?: { price?: number; currency_id?: string; sold_quantity?: number } | null;
+  buy_box_winner_price_range?: { min?: { price?: number; currency_id?: string }; max?: { price?: number; currency_id?: string } } | null;
 };
 
 async function fetchProduct(productId: string, token: string): Promise<MlProduct | null> {
@@ -348,17 +351,24 @@ Deno.serve(async (req) => {
             continue;
           }
 
-          const items = await fetchProductItems(hi.id, token);
-          const prices = items.map((i) => i.price);
-          const sellPriceBrl = +median(prices).toFixed(2);
+          // O Mercado Livre bloqueou /products/{id}/items com 403 (PolicyAgent).
+          // Usa o preço público que ainda vem no próprio detalhe do produto.
+          const winner = prod.buy_box_winner;
+          const rangeMin = prod.buy_box_winner_price_range?.min;
+          const rangeMax = prod.buy_box_winner_price_range?.max;
+          const winnerCurrency = winner?.currency_id ?? rangeMin?.currency_id ?? rangeMax?.currency_id;
+          const winnerPrice = Number(winner?.price ?? rangeMin?.price ?? rangeMax?.price ?? 0);
+          const sellPriceBrl = winnerCurrency === "BRL" && Number.isFinite(winnerPrice) ? +winnerPrice.toFixed(2) : 0;
           if (sellPriceBrl <= 0) {
-            summary.errors.push({ ml_product_id: hi.id, stage: "no_valid_brl_offer", offers_found: items.length });
+            summary.errors.push({ ml_product_id: hi.id, stage: "no_public_buy_box_price" });
             continue;
           }
 
-          const permalink = items[0]?.permalink ?? `https://www.mercadolivre.com.br/p/${hi.id}`;
+          const permalink = `https://www.mercadolivre.com.br/p/${hi.id}`;
           const images = extractImages(prod);
           const brand = extractBrand(prod);
+          const actualSold = Number(winner?.sold_quantity ?? prod.sold_quantity ?? 0);
+          const soldTotal = actualSold > 0 ? Math.round(actualSold) : estimateMonthlyFromRank(hi.position);
           const soldMonthEstimate = estimateMonthlyFromRank(hi.position);
 
           let match = pickBestAliMatch(prod.name, aliCandidates);
@@ -373,44 +383,31 @@ Deno.serve(async (req) => {
             }
           }
 
-          if (!match || match.score < SIM_THRESHOLD_MEDIO) {
-            await supabase.from("trending_products_staging").insert({
-              ml_item_id: hi.id,
-              ml_permalink: permalink,
-              ali_product_id: match?.c.product_id ?? null,
-              ali_url: match?.c.url ?? null,
-              title: prod.name,
-              image: images[0] ?? null,
-              images,
-              category: catLabel,
-              brand,
-              sell_price_brl: sellPriceBrl,
-              ali_cost_usd: match?.c.price_usd ?? null,
-              sold_quantity_total: soldMonthEstimate,
-              match_confidence: "baixo",
-              similarity_score: match?.score ?? 0,
-              reason: match ? "similarity_below_threshold" : "no_ali_candidate",
-            });
-            staged++;
-            continue;
-          }
-
-          const confidence = match.score >= SIM_THRESHOLD_ALTO ? "alto" : "medio";
-          const aliCostUsd = match.c.price_usd;
-          const costBrlRaw = aliCostUsd * USD_TO_BRL;
-          const costPriceBrl = +(costBrlRaw * (1 + IMPORT_COST_BUFFER_PERCENT / 100)).toFixed(2);
-          const marginPercent = sellPriceBrl > 0
+          // O produto em alta deve aparecer mesmo quando não houver correspondência
+          // confiável no AliExpress. Nesse caso, custo e margem ficam sem estimativa.
+          const hasAliMatch = !!match && match.score >= SIM_THRESHOLD_MEDIO;
+          const confidence = hasAliMatch
+            ? (match!.score >= SIM_THRESHOLD_ALTO ? "alto" : "medio")
+            : "sem_match";
+          const aliCostUsd = hasAliMatch ? match!.c.price_usd : null;
+          const costBrlRaw = aliCostUsd !== null ? aliCostUsd * USD_TO_BRL : null;
+          const costPriceBrl = costBrlRaw !== null
+            ? +(costBrlRaw * (1 + IMPORT_COST_BUFFER_PERCENT / 100)).toFixed(2)
+            : null;
+          const marginPercent = costPriceBrl !== null && sellPriceBrl > 0
             ? +(((sellPriceBrl - costPriceBrl) / sellPriceBrl) * 100).toFixed(2)
-            : 0;
-          const markup = costPriceBrl > 0 ? +(sellPriceBrl / costPriceBrl).toFixed(3) : 0;
+            : null;
+          const markup = costPriceBrl !== null && costPriceBrl > 0
+            ? +(sellPriceBrl / costPriceBrl).toFixed(3)
+            : null;
 
           const { data: upserted, error: upErr } = await supabase
             .from("trending_products_real")
             .upsert({
               ml_item_id: hi.id,
               ml_permalink: permalink,
-              ali_product_id: match.c.product_id,
-              ali_url: match.c.url,
+              ali_product_id: hasAliMatch ? match!.c.product_id : null,
+              ali_url: hasAliMatch ? match!.c.url : null,
               title: prod.name,
               image: images[0] ?? null,
               images,
@@ -421,7 +418,7 @@ Deno.serve(async (req) => {
               cost_price_brl: costPriceBrl,
               margin_percent: marginPercent,
               markup,
-              sold_quantity_total: soldMonthEstimate,
+              sold_quantity_total: soldTotal,
               sold_quantity_month_estimate: soldMonthEstimate,
               rating: null,
               match_confidence: confidence,
@@ -445,6 +442,7 @@ Deno.serve(async (req) => {
           }, { onConflict: "trending_product_id,snapshot_date" });
 
           saved++;
+          if (!hasAliMatch) staged++;
         } catch (perItem) {
           console.error("[sync-trending] item error:", perItem);
           summary.errors.push({ ml_item_id: hi.id, err: String(perItem) });
