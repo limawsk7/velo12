@@ -902,19 +902,19 @@ const C7DropAccountBanner = ({
   const hasWarning = hasIssue || pendingDelayed;
   const statusView = connected
     ? {
-        badge: "Conta criada",
+        badge: "Conta conectada",
         badgeClass: "bg-[#DCFCE7] text-[#15803D] ring-[#86EFAC]",
         step: 3,
         detail: `Pronta${formatStatusDateTime(account.connected_at ?? account.updated_at) ? ` em ${formatStatusDateTime(account.connected_at ?? account.updated_at)}` : ""}`,
       }
     : pending
       ? {
-          badge: pendingDelayed ? "Bot sem resposta" : "Em criação",
+          badge: pendingDelayed ? "Verificação atrasada" : "Verificando login",
           badgeClass: pendingDelayed ? "bg-[#FFEDD5] text-[#C2410C] ring-[#FDBA74]" : "bg-[#EFF6FF] text-[#2563EB] ring-[#BFDBFE]",
           step: pendingDelayed ? 1 : 2,
           detail: pendingDelayed
-            ? `Salva ha ${pendingMinutes} min, mas o bot ainda nao confirmou. Verifique se o worker esta online.`
-            : `Na fila do bot${formatStatusDateTime(account.updated_at) ? ` desde ${formatStatusDateTime(account.updated_at)}` : ""}`,
+            ? `Aguardando nova tentativa de validação · última solicitação há ${pendingMinutes} min`
+            : `Login enviado para validação${formatStatusDateTime(account.updated_at) ? ` em ${formatStatusDateTime(account.updated_at)}` : ""}`,
         }
       : hasIssue
         ? {
@@ -923,7 +923,7 @@ const C7DropAccountBanner = ({
             step: 1,
             detail: formatStatusDateTime(account.last_tested_at ?? account.updated_at)
               ? `Última tentativa em ${formatStatusDateTime(account.last_tested_at ?? account.updated_at)}`
-              : "O bot tentou e parou nesse status",
+              : "A validação automática foi interrompida e precisa de atenção",
           }
         : {
             badge: "Não conectada",
@@ -934,18 +934,18 @@ const C7DropAccountBanner = ({
   const title = connected
     ? "Conta do fornecedor conectada"
     : pendingDelayed
-      ? "O bot ainda não confirmou essa conta"
+      ? "A C7Drop ainda não confirmou o login"
     : needsManualAction
       ? "Fornecedor pediu validação manual"
       : invalidCredentials
         ? "Revise os dados da conta do fornecedor"
-        : "Crie uma conta no fornecedor e automatize seus pedidos direto na Velo";
+        : "Conecte sua conta da C7Drop e automatize seus pedidos direto na Velo";
   const copy = connected
     ? "O bot vai comprar no fornecedor usando a conta conectada, mantendo reembolso e suporte no acesso do vendedor."
     : pendingDelayed
-      ? "A solicitação foi salva, mas passou do tempo normal de processamento. Isso costuma acontecer quando o worker do bot não está rodando ou ainda não recebeu o deploy."
+      ? "Sua conta foi salva, mas a validação ainda não terminou. O sistema fará novas tentativas e mostrará aqui se o fornecedor exigir alguma ação."
     : pending
-      ? "Sua solicitação de conta no fornecedor está salva. O bot vai tentar criar a conta e avisar se precisar de validação."
+      ? "Sua conta existente foi salva. O sistema está validando o login no site oficial da C7Drop; você não precisa criar outra conta."
       : needsManualAction
         ? account.message ?? "O fornecedor pediu uma validação manual antes de liberar a conta."
         : invalidCredentials
@@ -953,7 +953,7 @@ const C7DropAccountBanner = ({
           : "Conecte uma conta existente ou deixe os dados prontos para criar uma conta. Assim cada vendedor mantém seus próprios pedidos, reembolsos e suporte direto no fornecedor.";
 
   return (
-    <section className={`mb-5 overflow-hidden rounded-2xl border p-4 shadow-[0_14px_34px_rgba(37,99,235,0.08)] md:mb-7 md:flex md:items-center md:justify-between md:gap-5 ${hasWarning ? "border-[#FED7AA] bg-gradient-to-r from-[#FFF7ED] via-white to-[#FFFBEB]" : "border-[#D7E4FF] bg-gradient-to-r from-[#EFF6FF] via-white to-[#F8FAFC]"}`}>
+    <section className={`mb-5 overflow-hidden rounded-2xl border p-4 shadow-[0_14px_34px_rgba(37,99,235,0.08)] md:mb-7 md:flex md:items-center md:justify-between md:gap-5 ${hasWarning ? "border-amber-400/20 bg-gradient-to-r from-[#211D19] via-[#171B25] to-[#171B25]" : "border-white/10 bg-gradient-to-r from-[#182235] via-[#141B29] to-[#121925]"}`}>
       <div className="flex min-w-0 items-start gap-3">
         <div className={`grid h-10 w-10 shrink-0 place-items-center rounded-2xl text-white shadow-[0_10px_24px_rgba(37,99,235,0.22)] ${hasWarning ? "bg-[#F97316]" : "bg-[#2563EB]"}`}>
           {connected ? <CheckCircle2 size={20} /> : <UserPlus size={20} />}
@@ -967,13 +967,13 @@ const C7DropAccountBanner = ({
               {statusView.badge}
             </span>
           </div>
-          <p className="mt-1 max-w-2xl text-[12.5px] font-medium leading-relaxed text-[#64748B]">
+          <p className="mt-1 max-w-2xl text-[12.5px] font-medium leading-relaxed text-white/70">
             {copy}
           </p>
           {!connected ? (
           <div className="mt-3 max-w-xl">
             <div className="grid grid-cols-3 gap-1.5">
-              {["Dados salvos", "Bot criando", "Conta pronta"].map((label, index) => {
+              {["Dados salvos", "Login em validação", "Conta conectada"].map((label, index) => {
                 const active = statusView.step >= index + 1;
                 const failed = hasIssue && index >= 1;
                 const delayed = pendingDelayed && index === 1;
@@ -981,17 +981,17 @@ const C7DropAccountBanner = ({
                   <div key={label} className="min-w-0">
                     <span
                       className={`block h-1.5 rounded-full ${
-                        failed || delayed ? "bg-[#FDBA74]" : active ? "bg-[#2563EB]" : "bg-[#E2E8F0]"
+                        failed || delayed ? "bg-amber-400" : active ? "bg-[#3B82F6]" : "bg-white/10"
                       }`}
                     />
-                    <span className={`mt-1 block truncate text-[10px] font-bold ${active || failed || delayed ? "text-[#475569]" : "text-[#94A3B8]"}`}>
+                    <span className={`mt-1 block truncate text-[10px] font-bold ${active || failed || delayed ? "text-white/80" : "text-white/35"}`}>
                       {label}
                     </span>
                   </div>
                 );
               })}
             </div>
-            <p className={`mt-2 text-[11.5px] font-bold ${hasWarning ? "text-[#C2410C]" : connected ? "text-[#15803D]" : "text-[#64748B]"}`}>
+            <p className={`mt-2 text-[11.5px] font-bold ${hasWarning ? "text-amber-300" : connected ? "text-emerald-300" : "text-white/60"}`}>
               {statusView.detail}
             </p>
           </div>
