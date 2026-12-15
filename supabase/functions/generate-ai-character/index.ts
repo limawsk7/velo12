@@ -1,21 +1,7 @@
 // Gera a imagem de um personagem/influencer de IA e salva na biblioteca do
 // usuário (tabela ai_characters + bucket privado ai-characters).
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
-const PLAN_LIMITS = {
-  gratis: { aiCharacters: 1 },
-  base: { aiCharacters: 3 },
-  pro: { aiCharacters: 10 },
-  business: { aiCharacters: 30 },
-} as const;
-
-function normalizePlanKey(plan: unknown): keyof typeof PLAN_LIMITS {
-  const value = String(plan ?? "gratis").trim().toLowerCase();
-  if (value === "go") return "base";
-  if (value === "plus") return "pro";
-  if (value === "free") return "gratis";
-  if (value === "base" || value === "pro" || value === "business") return value;
-  return "gratis";
-}
+import { PLAN_LIMITS, normalizePlanKey } from "../_shared/plan-limits.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -161,30 +147,25 @@ Deno.serve(async (req) => {
     // Limite de influencers por plano
     // Limites vindos da matriz única de planos (inclusive teto no Business:
     // cada personagem custa geração de imagem).
-    const { data: sub } = await admin
-      .from("subscriptions")
-      .select("plan, status")
+    const { data: profile, error: profileError } = await admin
+      .from("profiles")
+      .select("plano")
       .eq("user_id", userId)
-      .in("status", ["active", "authorized", "paused", "pending"])
-      .order("created_at", { ascending: false })
-      .limit(1)
       .maybeSingle();
-    let planKey = String(sub?.plan ?? "").toLowerCase();
-    if (!planKey) {
-      const { data: profile } = await admin
-        .from("profiles")
-        .select("plano")
-        .eq("user_id", userId)
-        .maybeSingle();
-      planKey = String(profile?.plano ?? "gratis").toLowerCase();
+    if (profileError || !profile) {
+      return json({ error: "Não foi possível confirmar seu plano no Fornece Admin. Tente novamente." }, 503);
     }
-    const characterLimit = PLAN_LIMITS[normalizePlanKey(planKey)].aiCharacters;
+    const planKey = normalizePlanKey(profile.plano);
+    const characterLimit = PLAN_LIMITS[planKey].aiCharacters;
     if (characterLimit !== null) {
-      const { count } = await admin
+      const { count, error: countError } = await admin
         .from("ai_characters")
         .select("id", { count: "exact", head: true })
         .eq("user_id", userId);
-      if ((count ?? 0) >= characterLimit) {
+      if (countError || count === null) {
+        return json({ error: "Não foi possível verificar quantos avatares você já criou. Tente novamente." }, 503);
+      }
+      if (count >= characterLimit) {
         return json(
           {
             error: `Seu plano permite criar até ${characterLimit} influencer(s) de IA. Faça upgrade para criar mais.`,
