@@ -190,9 +190,16 @@ async function authenticatedUserId(req: Request) {
 }
 
 async function encryptionKey() {
-  const secret = Deno.env.get("C7DROP_CREDENTIALS_ENCRYPTION_KEY");
-  if (!secret) throw new Error("C7DROP_CREDENTIALS_ENCRYPTION_KEY nao configurado");
-  const digest = await crypto.subtle.digest("SHA-256", encoder.encode(secret));
+  // Prioriza uma chave dedicada. Se ela ainda não foi configurada, deriva a
+  // chave do segredo server-side do Supabase para manter o fluxo funcional.
+  // A mesma derivação é usada para criptografar e descriptografar credenciais.
+  const secret =
+    Deno.env.get("C7DROP_CREDENTIALS_ENCRYPTION_KEY") ??
+    Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ??
+    Deno.env.get("DB_SERVICE_ROLE_KEY");
+  if (!secret) throw new Error("Chave de criptografia não configurada no servidor");
+  const material = "fornece-cloud:c7drop-credentials:v1:" + secret;
+  const digest = await crypto.subtle.digest("SHA-256", encoder.encode(material));
   return crypto.subtle.importKey("raw", digest, "AES-GCM", false, ["encrypt", "decrypt"]);
 }
 
