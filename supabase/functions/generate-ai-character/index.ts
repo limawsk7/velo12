@@ -1,7 +1,21 @@
 // Gera a imagem de um personagem/influencer de IA e salva na biblioteca do
 // usuário (tabela ai_characters + bucket privado ai-characters).
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
-import { PLAN_LIMITS, normalizePlanKey } from "../_shared/plan-limits.ts";
+const PLAN_LIMITS = {
+  gratis: { aiCharacters: 1 },
+  base: { aiCharacters: 3 },
+  pro: { aiCharacters: 10 },
+  business: { aiCharacters: 30 },
+} as const;
+
+function normalizePlanKey(plan: unknown): keyof typeof PLAN_LIMITS {
+  const value = String(plan ?? "gratis").trim().toLowerCase();
+  if (value === "go") return "base";
+  if (value === "plus") return "pro";
+  if (value === "free") return "gratis";
+  if (value === "base" || value === "pro" || value === "business") return value;
+  return "gratis";
+}
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
