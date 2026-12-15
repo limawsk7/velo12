@@ -123,8 +123,7 @@ async function findCatalogRow(
       .eq("source", "c7drop")
       .ilike("title", `%${tokens[0]}%`)
       .ilike("title", `%${tokens[1]}%`);
-    if (tokens[2]) query = query.ilike("title", `%${tokens[2]}%`);
-    const { data } = await query.limit(20);
+    const { data } = await query.limit(50);
     const ranked = (data ?? [])
       .map((row) => ({
         row,
