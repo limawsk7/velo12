@@ -502,60 +502,24 @@ const AdminSupportPage = () => {
     queryFn: async (): Promise<CustomerContextData> => {
       const userId = openTicket?.user_id;
       if (!userId) throw new Error("Selecione um atendimento.");
-      const [profileResult, subscriptionsResult, sessionResult] = await Promise.all([
-        (supabase as any)
-          .from("profiles")
-          .select("user_id,display_name,avatar_url,plano,created_at")
-          .eq("user_id", userId)
-          .maybeSingle(),
-        (supabase as any)
-          .from("subscriptions")
-          .select("plan,status,created_at,updated_at,payment_method,cancel_at_period_end,current_period_end")
-          .eq("user_id", userId)
-          .order("updated_at", { ascending: false })
-          .limit(20),
-        (supabase as any)
-          .from("user_sessions")
-          .select("last_seen_at,user_agent")
-          .eq("user_id", userId)
-          .order("last_seen_at", { ascending: false })
-          .limit(1)
-          .maybeSingle(),
-      ]);
-
-      if (profileResult.error) console.warn("Não foi possível carregar o perfil do atendimento", profileResult.error);
-      if (subscriptionsResult.error) console.warn("Não foi possível carregar a assinatura do atendimento", subscriptionsResult.error);
-      if (sessionResult.error) console.warn("Não foi possível carregar a atividade do atendimento", sessionResult.error);
-
-      const profileRow = profileResult.data as any | null;
-      const subscriptionRows = (subscriptionsResult.data ?? []) as Array<{
-        plan: string | null;
-        status: string | null;
-        created_at: string | null;
-        updated_at: string | null;
-        payment_method: string | null;
-        cancel_at_period_end: boolean | null;
-        current_period_end: string | null;
-      }>;
-      const activeStatuses = new Set(["active", "paid", "approved", "authorized"]);
-      const subscription =
-        subscriptionRows.find((item) => activeStatuses.has((item.status ?? "").toLowerCase())) ??
-        subscriptionRows[0] ??
-        null;
-
+      const { data, error } = await (supabase as any).rpc("admin_support_customer_context", {
+        p_user_id: userId,
+      });
+      if (error) throw error;
+      const context = (data ?? {}) as Partial<CustomerContextData>;
       return {
-        name: profileRow?.display_name ?? openTicket?.user_name ?? null,
-        email: openTicket?.user_email ?? null,
-        avatar_url: profileRow?.avatar_url ?? openTicket?.user_avatar_url ?? null,
-        plan: subscription?.plan ?? profileRow?.plano ?? null,
-        subscription_status: subscription?.status ?? null,
-        subscription_started_at: subscription?.created_at ?? null,
-        cancel_at_period_end: subscription?.cancel_at_period_end === true,
-        current_period_end: subscription?.current_period_end ?? null,
-        customer_since: profileRow?.created_at ?? null,
-        last_seen_at: sessionResult.data?.last_seen_at ?? openTicket?.last_message_at ?? openTicket?.updated_at ?? null,
-        payment_method: subscription?.payment_method ?? null,
-        user_agent: sessionResult.data?.user_agent ?? null,
+        name: context.name ?? openTicket?.user_name ?? null,
+        email: context.email ?? openTicket?.user_email ?? null,
+        avatar_url: context.avatar_url ?? openTicket?.user_avatar_url ?? null,
+        plan: context.plan ?? null,
+        subscription_status: context.subscription_status ?? null,
+        subscription_started_at: context.subscription_started_at ?? null,
+        cancel_at_period_end: context.cancel_at_period_end === true,
+        current_period_end: context.current_period_end ?? null,
+        customer_since: context.customer_since ?? null,
+        last_seen_at: context.last_seen_at ?? openTicket?.last_message_at ?? openTicket?.updated_at ?? null,
+        payment_method: context.payment_method ?? null,
+        user_agent: context.user_agent ?? null,
       };
     },
     refetchInterval: pollingWhenVisible,
@@ -659,8 +623,9 @@ const AdminSupportPage = () => {
       );
       void qc.invalidateQueries({ queryKey: ["admin-support-tickets-crm"] });
       notifyTicketReplyEmail(message.ticket_id, message.id).catch((error) => {
-        console.error(error);
-        toast.error(error instanceof Error ? error.message : "Resposta enviada, mas o email não foi notificado.");
+        // A mensagem já foi salva e entregue pelo Realtime. Falha de email não
+        // deve parecer falha no envio da resposta ao cliente.
+        console.warn("Resposta enviada; notificação por email não concluída:", error);
       });
     },
     onError: (error) => {
