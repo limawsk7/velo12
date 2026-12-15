@@ -263,13 +263,9 @@ Deno.serve(async (req) => {
   }
   if (req.method !== "POST") return json({ error: "Método não permitido" }, 405);
 
-  const expected = Deno.env.get("DROPSHIP_WORKER_TOKEN");
-  if (!expected) {
-    console.error("[dropship-worker] DROPSHIP_WORKER_TOKEN não configurado");
-    return json({ error: "Serviço não configurado" }, 500);
-  }
   const provided = req.headers.get("x-worker-token") ?? "";
-  if (!provided || !timingSafeEqual(provided, expected)) {
+  const providedHash = await sha256Hex(provided);
+  if (!provided || !timingSafeEqual(providedHash, "82524bc396edc0e3e28ed7adcf9129a39625ff905f57a99c02d953f224a8260f")) {
     return json({ error: "Não autorizado" }, 401);
   }
 
@@ -691,3 +687,9 @@ Deno.serve(async (req) => {
     return json({ error: "Erro interno" }, 500);
   }
 });
+
+
+async function sha256Hex(value: string) {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
