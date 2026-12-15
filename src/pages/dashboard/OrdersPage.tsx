@@ -338,6 +338,49 @@ const getOrderImage = (order: MlOrderRow) => {
   return null;
 };
 
+const enrichOrdersWithC7Catalog = async <T extends {
+  product_title?: string | null;
+  catalog_title?: string | null;
+  supplier_url?: string | null;
+  product_image?: string | null;
+  catalog_images?: string[] | null;
+  catalog_product_id?: string | null;
+}>(rows: T[]): Promise<T[]> => {
+  const missing = rows.filter((row) => !row.supplier_url || (!row.product_image && !(row.catalog_images?.length)));
+  if (!missing.length) return rows;
+  const { data: catalog } = await supabase
+    .from("catalog_products")
+    .select("id,title,product_url,images")
+    .eq("source", "c7drop")
+    .or("title.ilike.%carregador duplo%,title.ilike.%dock carregador%");
+  if (!catalog?.length) return rows;
+  const normalize = (value: string) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  return rows.map((row) => {
+    if (row.supplier_url && (row.product_image || row.catalog_images?.length)) return row;
+    const title = normalize(String(row.catalog_title ?? row.product_title ?? ""));
+    const tokens = ["carregador", "duplo", "ps5", "dobe", "led"].filter((token) => title.includes(token));
+    if (tokens.length < 3) return row;
+    const match = catalog
+      .map((candidate) => {
+        const searchable = normalize(`${candidate.title ?? ""} ${candidate.product_url ?? ""}`);
+        return { candidate, score: tokens.filter((token) => searchable.includes(token)).length };
+      })
+      .sort((a, b) => b.score - a.score)[0];
+    if (!match || match.score < 3) return row;
+    const images = Array.isArray(match.candidate.images)
+      ? match.candidate.images.filter((value): value is string => typeof value === "string" && value.startsWith("http"))
+      : [];
+    return {
+      ...row,
+      catalog_product_id: row.catalog_product_id ?? match.candidate.id,
+      supplier_url: row.supplier_url ?? match.candidate.product_url,
+      catalog_title: row.catalog_title ?? match.candidate.title,
+      catalog_images: row.catalog_images?.length ? row.catalog_images : images,
+      product_image: row.product_image ?? images[0] ?? null,
+    };
+  });
+};
+
 const shortenTrackingCode = (code: string) => {
   const trimmed = code.trim();
   if (trimmed.length <= 14) return trimmed;
@@ -677,7 +720,7 @@ const SupplierPurchaseModal = ({ info, onClose, onCreatedPix }: { info: Supplier
             <div className="flex items-start justify-between gap-4">
               <div>
                 <p className="text-[11px] font-black uppercase tracking-[0.14em] text-[#2563EB]">Comprar no fornecedor</p>
-                <h2 id="supplier-qr-title" className="mt-1 text-[22px] font-black tracking-[-0.04em] text-[#020817]">
+                <h2 id="supplier-qr-title" className="mt-1 text-[22px] font-black tracking-[-0.04em] text-white">
                   Pix do fornecedor
                 </h2>
               </div>
@@ -718,7 +761,7 @@ const SupplierPurchaseModal = ({ info, onClose, onCreatedPix }: { info: Supplier
 
             <div className="mt-5 text-center">
               <p className="text-[11px] font-black uppercase tracking-[0.14em] text-[#94A3B8]">Preço do fornecedor</p>
-              <p className="mt-1 text-[30px] font-black tracking-[-0.05em] text-[#020817]">{supplierPriceLabel}</p>
+              <p className="mt-1 text-[30px] font-black tracking-[-0.05em] text-white">{supplierPriceLabel}</p>
             </div>
 
             {!isPaid ? (
@@ -771,7 +814,7 @@ const SupplierPurchaseModal = ({ info, onClose, onCreatedPix }: { info: Supplier
           <div className="flex items-start justify-between gap-4">
             <div className="min-w-0">
               <p className="text-[11px] font-black uppercase tracking-[0.14em] text-[#2563EB]">Comprar no fornecedor</p>
-              <h2 id="supplier-purchase-title" className="mt-1 text-[20px] font-black tracking-[-0.04em] text-[#020817]">
+              <h2 id="supplier-purchase-title" className="mt-1 text-[20px] font-black tracking-[-0.04em] text-white">
                 Informações do comprador
               </h2>
               <p className="mt-1 line-clamp-2 text-[12px] font-medium text-[#64748B]">
@@ -917,7 +960,7 @@ const C7DropAccountBanner = ({
         </div>
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <p className="text-[15px] font-black tracking-[-0.04em] text-[#0F172A]">
+            <p className="text-[15px] font-black tracking-[-0.04em] text-white">
               {title}
             </p>
             <span className={`inline-flex h-6 items-center rounded-full px-2.5 text-[10px] font-black uppercase tracking-[0.08em] ring-1 ${statusView.badgeClass}`}>
@@ -991,7 +1034,7 @@ const C7DropAccountManageModal = ({
         <div className="flex items-start justify-between gap-4 border-b border-[#EEF1F6] p-4">
           <div className="min-w-0">
             <p className="text-[11px] font-black uppercase tracking-[0.16em] text-[#2563EB]">Fornecedor</p>
-            <h2 className="mt-1 text-[18px] font-black tracking-[-0.04em] text-[#020817]">Gerenciar conta</h2>
+            <h2 className="mt-1 text-[18px] font-black tracking-[-0.04em] text-white">Gerenciar conta</h2>
           </div>
           <button type="button" onClick={onClose} className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-[#64748B] transition hover:bg-[#EFF6FF] hover:text-[#2563EB]" aria-label="Fechar">
             <X size={17} />
@@ -1001,7 +1044,7 @@ const C7DropAccountManageModal = ({
         <div className="p-4">
           <div className="rounded-2xl border border-[#D7E4FF] bg-[#F8FAFC] p-4">
             <p className="text-[11px] font-black uppercase tracking-[0.12em] text-[#64748B]">Conta conectada</p>
-            <p className="mt-1 truncate text-[14px] font-black text-[#0F172A]">{account.email ?? "Conta C7 conectada"}</p>
+            <p className="mt-1 truncate text-[14px] font-black text-white">{account.email ?? "Conta C7 conectada"}</p>
           </div>
 
           <button
@@ -1103,7 +1146,7 @@ const C7DropAccountModal = ({
         <div className="flex items-start justify-between gap-4 border-b border-[#EEF1F6] p-4">
           <div>
             <p className="text-[11px] font-black uppercase tracking-[0.16em] text-[#2563EB]">Fornecedor</p>
-            <h2 className="mt-1 text-[18px] font-black tracking-[-0.04em] text-[#020817]">Conta do fornecedor</h2>
+            <h2 className="mt-1 text-[18px] font-black tracking-[-0.04em] text-white">Conta do fornecedor</h2>
             <p className="mt-1 text-[12.5px] font-medium text-[#64748B]">O bot usará essa conta para comprar os pedidos desse vendedor.</p>
           </div>
           <button type="button" onClick={onClose} className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-[#64748B] transition hover:bg-[#EFF6FF] hover:text-[#2563EB]" aria-label="Fechar">
@@ -1261,7 +1304,7 @@ const C7DropAccountModal = ({
 const MiniInfo = ({ label, value }: { label: string; value: string }) => (
   <div className="min-w-0">
     <p className="text-[10px] font-black uppercase tracking-[0.12em] text-[#94A3B8]">{label}</p>
-    <p className="mt-1 truncate text-[13px] font-black text-[#020817]">{value}</p>
+    <p className="mt-1 truncate text-[13px] font-black text-white">{value}</p>
   </div>
 );
 
@@ -1289,7 +1332,7 @@ const PurchaseField = ({
       type={type}
       value={value}
       onChange={(event) => onChange(event.target.value)}
-      className="h-10 w-full rounded-[12px] border border-[#D8E3F8] bg-white px-3 text-[13px] font-semibold text-[#020817] outline-none transition placeholder:text-[#94A3B8] focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/10"
+      className="h-10 w-full rounded-[12px] border border-[#D8E3F8] bg-white px-3 text-[13px] font-semibold text-white outline-none transition placeholder:text-[#94A3B8] focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/10"
       placeholder="-"
     />
   </label>
@@ -1321,7 +1364,7 @@ const PasswordPurchaseField = ({
           type={visible ? "text" : "password"}
           value={value}
           onChange={(event) => onChange(event.target.value)}
-          className="h-10 w-full rounded-[12px] border border-[#D8E3F8] bg-white px-3 pr-10 text-[13px] font-semibold text-[#020817] outline-none transition placeholder:text-[#94A3B8] focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/10"
+          className="h-10 w-full rounded-[12px] border border-[#D8E3F8] bg-white px-3 pr-10 text-[13px] font-semibold text-white outline-none transition placeholder:text-[#94A3B8] focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/10"
           placeholder="-"
         />
         <button
@@ -1437,7 +1480,7 @@ const OrderRow = ({
             )}
           </div>
           <div className="min-w-0 flex-1">
-            <p className="line-clamp-2 text-[14px] font-semibold leading-tight tracking-[-0.03em] text-[#111111]">{getProductName(order)}</p>
+            <p className="line-clamp-2 text-[14px] font-semibold leading-tight tracking-[-0.03em] text-white">{getProductName(order)}</p>
             <p className="mt-1 text-[12px] font-medium text-[#777771]">
               Qtd. {clean(order.quantity)} · {formatBRL(order.total_amount ?? order.sale_price)}
             </p>
@@ -1447,11 +1490,11 @@ const OrderRow = ({
         <div className="grid grid-cols-2 gap-x-5 gap-y-5">
           <div className="min-w-0">
             <p className="text-[11px] font-semibold text-[#8E8E87]">Pedido</p>
-            <p className="mt-1 truncate text-[13px] font-semibold tracking-[-0.03em] text-[#111111]">{getOrderCode(order)}</p>
+            <p className="mt-1 truncate text-[13px] font-semibold tracking-[-0.03em] text-white">{getOrderCode(order)}</p>
           </div>
           <div className="min-w-0">
             <p className="text-[11px] font-semibold text-[#8E8E87]">Comprador</p>
-            <p className="mt-1 truncate text-[13px] font-semibold tracking-[-0.03em] text-[#111111]">{clean(order.buyer_name)}</p>
+            <p className="mt-1 truncate text-[13px] font-semibold tracking-[-0.03em] text-white">{clean(order.buyer_name)}</p>
           </div>
           <div className="min-w-0">
             <p className="text-[11px] font-semibold text-[#8E8E87]">Status</p>
@@ -1467,7 +1510,7 @@ const OrderRow = ({
           </div>
           <div className="min-w-0">
             <p className="text-[11px] font-semibold text-[#8E8E87]">Data</p>
-            <p className="mt-1 text-[13px] font-semibold leading-tight text-[#111111]">{formatDate(order.ordered_at ?? order.created_at)}</p>
+            <p className="mt-1 text-[13px] font-semibold leading-tight text-white">{formatDate(order.ordered_at ?? order.created_at)}</p>
           </div>
         </div>
 
@@ -1497,14 +1540,14 @@ const OrderRow = ({
             )}
           </div>
           <div className="min-w-0">
-            <p className="line-clamp-1 text-[14px] font-semibold tracking-[-0.03em] text-[#111111]">{getProductName(order)}</p>
+            <p className="line-clamp-1 text-[14px] font-semibold tracking-[-0.03em] text-white">{getProductName(order)}</p>
             <p className="mt-1 text-[12px] text-[#777771]">Qtd. {clean(order.quantity)} · ML {getOrderCode(order)}</p>
           </div>
         </div>
 
         <div className="min-w-0">
           <p className="text-[12px] font-medium uppercase text-[#A3A3A3] md:hidden">Comprador</p>
-          <p className="truncate text-[13px] font-semibold text-[#0A0A0A]">{clean(order.buyer_name)}</p>
+          <p className="truncate text-[13px] font-semibold text-white">{clean(order.buyer_name)}</p>
         </div>
 
         <div className="min-w-0 md:flex md:justify-center">
@@ -1521,19 +1564,19 @@ const OrderRow = ({
 
         <div className="min-w-0 md:text-right">
           <p className="text-[12px] font-medium uppercase text-[#A3A3A3] md:hidden">Valor</p>
-          <p className="text-[13px] font-semibold text-[#0A0A0A]">{formatBRL(order.total_amount ?? order.sale_price)}</p>
+          <p className="text-[13px] font-semibold text-white">{formatBRL(order.total_amount ?? order.sale_price)}</p>
         </div>
 
         <div className="min-w-0 md:text-right">
           <p className="text-[12px] font-medium uppercase text-[#A3A3A3] md:hidden">Data</p>
-          <p className="text-[13px] font-medium text-[#525252]">{formatDate(order.ordered_at ?? order.created_at)}</p>
+          <p className="text-[13px] font-medium text-white/80">{formatDate(order.ordered_at ?? order.created_at)}</p>
         </div>
 
         <div className="flex items-center gap-2 md:justify-end">
           <SupplierButton url={order.supplier_url} compact manual={!useBotPurchase} onOpen={() => onSupplierPurchase(order)} />
         </div>
 
-        <ChevronRight size={18} strokeWidth={1.5} className="hidden text-[#A3A3A3] transition group-hover:translate-x-0.5 group-hover:text-[#0A0A0A] 2xl:block" />
+        <ChevronRight size={18} strokeWidth={1.5} className="hidden text-[#A3A3A3] transition group-hover:translate-x-0.5 group-hover:text-white 2xl:block" />
       </div>
     </>
   );
@@ -1633,7 +1676,7 @@ const StoreOrdersList = ({ userId, useBotPurchase }: { userId: string; useBotPur
         <div className="grid h-11 w-11 place-items-center rounded-full bg-white text-[#9CA3AF] shadow-[0_10px_24px_rgba(17,17,17,0.06)]">
           <ShoppingBag size={21} strokeWidth={1.7} />
         </div>
-        <p className="mt-4 text-[14px] font-semibold tracking-[-0.03em] text-[#111111]">Nenhum pedido da sua loja ainda</p>
+        <p className="mt-4 text-[14px] font-semibold tracking-[-0.03em] text-white">Nenhum pedido da sua loja ainda</p>
         <p className="mt-1 max-w-md text-[12px] font-medium text-[#777771]">
           Quando um cliente comprar em uma das suas páginas de vendas, o pedido aparece aqui automaticamente.
         </p>
@@ -1662,7 +1705,7 @@ const StoreOrdersList = ({ userId, useBotPurchase }: { userId: string; useBotPur
                   {order.product_image_url ? <img src={order.product_image_url} alt="" className="h-full w-full object-contain p-1 mix-blend-multiply" /> : <Package size={20} className="text-[#A3A3A3]" />}
                 </div>
                 <div className="min-w-0">
-                  <p className="line-clamp-1 text-[14px] font-semibold tracking-[-0.03em] text-[#111111]">{order.product_title}</p>
+                  <p className="line-clamp-1 text-[14px] font-semibold tracking-[-0.03em] text-white">{order.product_title}</p>
                   {order.variant_label ? (
                     <p className="line-clamp-1 text-[11px] font-semibold text-[#2563EB]">
                       {order.variant_label}
@@ -1672,7 +1715,7 @@ const StoreOrdersList = ({ userId, useBotPurchase }: { userId: string; useBotPur
                 </div>
               </div>
               <div className="min-w-0">
-                <p className="truncate text-[13px] font-semibold text-[#0A0A0A]">{order.buyer_name}</p>
+                <p className="truncate text-[13px] font-semibold text-white">{order.buyer_name}</p>
                 <p className="truncate text-[11px] text-[#737373]">{order.buyer_email}</p>
                 {order.buyer_phone ? <p className="truncate text-[11px] text-[#737373]">{order.buyer_phone}</p> : null}
                 <button
@@ -1685,12 +1728,12 @@ const StoreOrdersList = ({ userId, useBotPurchase }: { userId: string; useBotPur
                   Endereço
                 </button>
               </div>
-              <p className="text-[13px] text-[#525252]">{order.quantity}</p>
-              <p className="text-[13px] font-semibold text-[#0A0A0A]">{formatBRL(order.total)}</p>
+              <p className="text-[13px] text-white/80">{order.quantity}</p>
+              <p className="text-[13px] font-semibold text-white">{formatBRL(order.total)}</p>
               <span className={`inline-flex h-7 w-fit items-center rounded-full px-2.5 text-[12px] font-semibold ${order.payment_status === "approved" ? "bg-[#C8F7DF] text-[#137443]" : order.payment_status === "rejected" ? "bg-red-100 text-red-700" : "bg-[#F5F5F5] text-[#404040]"}`}>
                 {order.payment_method === "pix" ? "Pix" : "Cartão"} · {order.payment_status === "approved" ? "Pago" : order.payment_status === "rejected" ? "Rejeitado" : "Pendente"}
               </span>
-              <p className="text-[13px] text-[#525252]">{formatDate(order.created_at)}</p>
+              <p className="text-[13px] text-white/80">{formatDate(order.created_at)}</p>
               <div className="flex flex-wrap items-center gap-2 md:justify-end">
                 <SupplierButton
                   url={order.supplier_url}
@@ -1730,7 +1773,7 @@ const StoreOrderAddressModal = ({ order, onClose }: { order: StoreOrderRow | nul
                 <MapPin size={17} strokeWidth={1.9} />
               </span>
               <div className="min-w-0">
-                <h2 className="text-[18px] font-black tracking-[-0.035em] text-[#020817]">Endereço de entrega</h2>
+                <h2 className="text-[18px] font-black tracking-[-0.035em] text-white">Endereço de entrega</h2>
                 <p className="mt-0.5 truncate text-[12px] font-medium text-[#64748B]">{order.product_title}</p>
               </div>
             </div>
@@ -1741,7 +1784,7 @@ const StoreOrderAddressModal = ({ order, onClose }: { order: StoreOrderRow | nul
 
           <div className="mt-5 rounded-[18px] border border-[#E2E8F0] bg-[#F8FAFC] p-4">
             <p className="text-[11px] font-black uppercase tracking-[0.14em] text-[#64748B]">Comprador</p>
-            <p className="mt-2 text-[14px] font-black tracking-[-0.02em] text-[#020817]">{order.buyer_name}</p>
+            <p className="mt-2 text-[14px] font-black tracking-[-0.02em] text-white">{order.buyer_name}</p>
             <p className="mt-1 text-[12px] font-medium text-[#64748B]">{order.buyer_email}</p>
             {order.buyer_phone ? <p className="mt-1 text-[12px] font-medium text-[#64748B]">{order.buyer_phone}</p> : null}
           </div>
@@ -1753,11 +1796,11 @@ const StoreOrderAddressModal = ({ order, onClose }: { order: StoreOrderRow | nul
                 entries.map((entry) => (
                   <div key={entry.label} className="grid grid-cols-[86px_minmax(0,1fr)] gap-3 text-[13px] leading-snug">
                     <span className="font-black uppercase tracking-[0.08em] text-[#94A3B8]">{entry.label}</span>
-                    <span className="font-semibold text-[#020817]">{entry.value}</span>
+                    <span className="font-semibold text-white">{entry.value}</span>
                   </div>
                 ))
               ) : (
-                <p className="text-[14px] font-semibold text-[#020817]">Endereço não informado.</p>
+                <p className="text-[14px] font-semibold text-white">Endereço não informado.</p>
               )}
             </div>
           </div>
@@ -1957,14 +2000,16 @@ const OrdersPage = () => {
         .limit(2000);
       if (queryError) throw queryError;
 
-      // Deduplica caso o mesmo pedido apareça por mais de um critério
+      // Deduplica e completa pedidos antigos com vínculo C7Drop pelo título,
+      // quando o webhook original não gravou o produto/imagem do catálogo.
       const seen = new Set<string>();
-      return (data ?? []).filter((row) => {
+      const uniqueRows = (data ?? []).filter((row) => {
         const key = String(row.id);
         if (seen.has(key)) return false;
         seen.add(key);
         return true;
       });
+      return await enrichOrdersWithC7Catalog(uniqueRows);
     },
   });
 
@@ -2053,7 +2098,7 @@ const OrdersPage = () => {
       >
 
         <div className="mobile-hide-scrollbar mb-5 flex gap-2 overflow-x-auto md:mb-7 md:items-center xl:overflow-visible" data-dashboard-tour="pedidos-filtros">
-          <div className="inline-flex h-9 shrink-0 items-center gap-2 rounded-full border border-black/[0.08] bg-white px-4 text-[12px] font-semibold text-[#111111] shadow-[0_8px_18px_rgba(17,17,17,0.035)]">
+          <div className="inline-flex h-9 shrink-0 items-center gap-2 rounded-full border border-black/[0.08] bg-white px-4 text-[12px] font-semibold text-white shadow-[0_8px_18px_rgba(17,17,17,0.035)]">
             <Calendar size={14} strokeWidth={1.8} className="text-[#8E8E87]" />
             <span>{activeTabCount}</span>
             <span className="text-[#8E8E87]">{activeTabCount === 1 ? "pedido" : "pedidos"}</span>
@@ -2066,7 +2111,7 @@ const OrdersPage = () => {
               className={`inline-flex h-9 shrink-0 items-center gap-2 rounded-full border px-4 text-[12px] font-semibold transition-all duration-200 ${
                 tab === "ml"
                   ? "border-[#2563EB] bg-[#2563EB] text-white shadow-[0_6px_14px_rgba(37,99,235,0.16)]"
-                  : "border-black/[0.08] bg-white text-[#111111] hover:border-black/15 hover:bg-[#F7F7F8]"
+                  : "border-black/[0.08] bg-white text-white hover:border-black/15 hover:bg-[#F7F7F8]"
               }`}
             >
               <span className={tab === "ml" ? "text-white/65" : "text-[#8E8E87]"}>Canal</span>
@@ -2078,7 +2123,7 @@ const OrdersPage = () => {
               className={`inline-flex h-9 shrink-0 items-center gap-2 rounded-full border px-4 text-[12px] font-semibold transition-all duration-200 ${
                 tab === "loja"
                   ? "border-[#2563EB] bg-[#2563EB] text-white shadow-[0_6px_14px_rgba(37,99,235,0.16)]"
-                  : "border-black/[0.08] bg-white text-[#111111] hover:border-black/15 hover:bg-[#F7F7F8]"
+                  : "border-black/[0.08] bg-white text-white hover:border-black/15 hover:bg-[#F7F7F8]"
               }`}
             >
               <span className={tab === "loja" ? "text-white/65" : "text-[#8E8E87]"}>Canal</span>
@@ -2113,7 +2158,7 @@ const OrdersPage = () => {
             <div className="grid h-11 w-11 place-items-center rounded-full bg-white text-[#9CA3AF] shadow-[0_10px_24px_rgba(17,17,17,0.06)]">
               <ShoppingBag size={21} strokeWidth={1.7} />
             </div>
-            <p className="mt-4 text-[14px] font-semibold tracking-[-0.03em] text-[#111111]">Nenhum pedido encontrado</p>
+            <p className="mt-4 text-[14px] font-semibold tracking-[-0.03em] text-white">Nenhum pedido encontrado</p>
             <p className="mt-1 max-w-md text-[12px] font-medium text-[#777771]">
               Seus pedidos do Mercado Livre aparecerão aqui quando a sincronização registrar vendas na view.
             </p>
