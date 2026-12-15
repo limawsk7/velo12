@@ -35,7 +35,7 @@ import { getProductPricingEstimate } from "@/lib/productPricing";
 const FAQItem = ({ question, answer }: { question: string; answer: string }) => {
   const [open, setOpen] = useState(false);
   return (
-    <div className="overflow-hidden rounded-[16px] border border-white/15 bg-white transition-colors hover:border-black/20">
+    <div className="overflow-hidden rounded-[16px] border border-white/15 bg-[#242424] transition-colors hover:border-white/25">
       <button
         type="button"
         onClick={() => setOpen(!open)}
