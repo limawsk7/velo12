@@ -1722,3 +1722,65 @@ html, body, #root { background: #090B10 !important; color: #F3F4F6; }
   opacity: 1;
 }
 
+
+
+/* Fornece Cloud — contraste dedicado ao catálogo e à ficha do produto. */
+.dashboard-inter [data-velo-catalog-surface] {
+  color: #F3F4F6 !important;
+}
+.dashboard-inter [data-velo-catalog-surface] input,
+.dashboard-inter [data-velo-catalog-surface] select {
+  color: #F3F4F6 !important;
+  background-color: #141B28 !important;
+  border-color: rgba(255,255,255,.16) !important;
+}
+.dashboard-inter [data-velo-catalog-surface] input::placeholder {
+  color: #9AA6B8 !important;
+  opacity: 1;
+}
+.dashboard-inter [data-velo-catalog-surface] [class*="border-black/"] {
+  border-color: rgba(255,255,255,.14) !important;
+}
+.dashboard-inter [data-velo-catalog-detail] {
+  background: #090B10 !important;
+  color: #F3F4F6 !important;
+}
+.dashboard-inter [data-velo-catalog-detail] section,
+.dashboard-inter [data-velo-catalog-detail] article,
+.dashboard-inter [data-velo-catalog-detail] aside {
+  background-color: transparent;
+}
+.dashboard-inter [data-velo-catalog-detail] :is(h1,h2,h3,h4,p,span,li,dt,dd,label) {
+  color: #D1D5DB;
+}
+.dashboard-inter [data-velo-catalog-detail] :is(h1,h2,h3,h4) {
+  color: #F9FAFB !important;
+}
+.dashboard-inter [data-velo-catalog-detail] [class*="text-[#111"],
+.dashboard-inter [data-velo-catalog-detail] [class*="text-[#333"],
+.dashboard-inter [data-velo-catalog-detail] [class*="text-[#666"],
+.dashboard-inter [data-velo-catalog-detail] [class*="text-[#6B"],
+.dashboard-inter [data-velo-catalog-detail] [class*="text-[#777"],
+.dashboard-inter [data-velo-catalog-detail] [class*="text-[#9CA3AF"] {
+  color: #D1D5DB !important;
+}
+.dashboard-inter [data-velo-catalog-detail] [class*="border-black/"] {
+  border-color: rgba(255,255,255,.13) !important;
+}
+.dashboard-inter [data-velo-catalog-detail] .velo-catalog-description,
+.dashboard-inter [data-velo-catalog-detail] .velo-catalog-description * {
+  color: #D1D5DB !important;
+  background-color: transparent !important;
+}
+.dashboard-inter [data-velo-catalog-detail] .velo-catalog-description table,
+.dashboard-inter [data-velo-catalog-detail] .velo-catalog-description th,
+.dashboard-inter [data-velo-catalog-detail] .velo-catalog-description td {
+  border-color: rgba(255,255,255,.16) !important;
+}
+.dashboard-inter [data-velo-catalog-detail] .velo-catalog-description th {
+  background: #141B28 !important;
+  color: #F9FAFB !important;
+}
+.dashboard-inter [data-velo-catalog-detail] img {
+  background-color: #FFFFFF;
+}
