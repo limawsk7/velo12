@@ -81,7 +81,7 @@ function pickVariantSku(
 
 async function findCatalogRow(
   supabase: SupabaseClient,
-  { catalogProductId, sellerSku }: { catalogProductId: string | null; sellerSku: string | null },
+  { catalogProductId, sellerSku, itemTitle }: { catalogProductId: string | null; sellerSku: string | null; itemTitle: string | null },
 ) {
   const columns = "id, external_id, product_url, title, variants, source";
 
@@ -103,6 +103,38 @@ async function findCatalogRow(
       .eq("external_id", sellerSku)
       .maybeSingle();
     if (data) return data;
+  }
+
+  // Pedidos antigos podem não ter seller_sku nem catalog_product_id.
+  // Nesses casos, tenta localizar o produto C7 pelo título real do item do ML.
+  const stopWords = new Set(["para", "com", "por", "sem", "dos", "das", "uma", "preto", "branco"]);
+  const tokens = String(itemTitle ?? "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter((token) => token.length >= 4 && !stopWords.has(token))
+    .slice(0, 5);
+
+  if (tokens.length >= 2) {
+    let query = supabase
+      .from("catalog_products")
+      .select(columns)
+      .eq("source", "c7drop")
+      .ilike("title", `%${tokens[0]}%`)
+      .ilike("title", `%${tokens[1]}%`);
+    if (tokens[2]) query = query.ilike("title", `%${tokens[2]}%`);
+    const { data } = await query.limit(20);
+    const ranked = (data ?? [])
+      .map((row) => ({
+        row,
+        score: tokens.filter((token) =>
+          normalize(row.title).includes(token) ||
+          normalize(row.external_id).includes(token)
+        ).length,
+      }))
+      .sort((a, b) => b.score - a.score);
+    if (ranked[0] && ranked[0].score >= 2) return ranked[0].row;
   }
 
   return null;
@@ -148,7 +180,11 @@ export async function resolveC7dropItems(
       ? oi.item.variation_attributes.map((a: MlOrder) => a?.value_name).filter(Boolean).join(" / ")
       : null;
 
-    const catalog = await findCatalogRow(supabase, { catalogProductId, sellerSku });
+    const catalog = await findCatalogRow(supabase, {
+      catalogProductId,
+      sellerSku,
+      itemTitle: String(oi?.item?.title ?? ""),
+    });
     const sku = catalog ? pickVariantSku(catalog.variants, mlVariation || variationValue) : null;
 
     resolved.push({
