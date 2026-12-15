@@ -330,13 +330,15 @@ Deno.serve(async (req) => {
 
   // Evita repetir a coleta pesada em toda abertura da página.
   const freshnessCutoff = new Date(Date.now() - 12 * 60 * 60 * 1000).toISOString();
-  const [latestReal, latestStaging] = await Promise.all([
+  const [latestReal, latestStaging, latestTrend] = await Promise.all([
     supabase.from("trending_products_real").select("updated_at").order("updated_at", { ascending: false }).limit(1),
     supabase.from("trending_products_staging").select("created_at").order("created_at", { ascending: false }).limit(1),
+    supabase.from("trending_search_trends").select("collected_at").order("collected_at", { ascending: false }).limit(1),
   ]);
   const lastRealAt = latestReal.data?.[0]?.updated_at ?? null;
   const lastStagingAt = latestStaging.data?.[0]?.created_at ?? null;
-  const latestAt = [lastRealAt, lastStagingAt].filter(Boolean).sort().at(-1) ?? null;
+  const lastTrendAt = latestTrend.data?.[0]?.collected_at ?? null;
+  const latestAt = [lastRealAt, lastStagingAt, lastTrendAt].filter(Boolean).sort().at(-1) ?? null;
   if (latestAt && latestAt >= freshnessCutoff) {
     return new Response(JSON.stringify({ ok: true, skipped: true, reason: "ranking_recently_synced" }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
