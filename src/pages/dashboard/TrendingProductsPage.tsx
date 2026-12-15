@@ -703,7 +703,7 @@ const TrendingProductsPage = () => {
   };
 
   return (
-    <div className="-m-5 min-h-[calc(100%+2.5rem)] bg-white text-[#111111] sm:-m-6 sm:min-h-[calc(100%+3rem)] lg:-m-7 lg:min-h-[calc(100%+3.5rem)]">
+    <div className="-m-5 min-h-[calc(100%+2.5rem)] bg-[#10141F] text-white sm:-m-6 sm:min-h-[calc(100%+3rem)] lg:-m-7 lg:min-h-[calc(100%+3.5rem)]">
       <style>
         {`
           @keyframes veloProductDetail {
@@ -746,9 +746,9 @@ const TrendingProductsPage = () => {
           }
         `}
       </style>
-      <div className="flex w-full flex-col bg-white">
-        <section className="bg-white">
-          <div className="flex min-h-12 items-center gap-3 border-b border-black/[0.06] bg-[#FFF7F7] px-7 py-2.5 text-[12px] font-medium text-[#4B5563]">
+      <div className="flex w-full flex-col bg-[#10141F]">
+        <section className="bg-[#10141F] text-white">
+          <div className="flex min-h-12 items-center gap-3 border-b border-white/[0.07] bg-[#151B29] px-7 py-2.5 text-[12px] font-medium text-white/75">
             <AlertTriangle size={16} strokeWidth={1.5} className="shrink-0 text-[#EAB308]" />
             <p className="line-clamp-2">
               Dados oficiais do Mercado Livre: ranking de mais vendidos e tendências de busca atualizadas semanalmente. Não usamos as vendas da sua loja.
@@ -756,7 +756,7 @@ const TrendingProductsPage = () => {
           </div>
 
           {isFreePlan ? (
-            <div className="flex items-center gap-3 border-b border-black/[0.06] bg-[#FFF7ED] px-7 py-3 text-[12px] font-medium text-[#9A5B13]">
+            <div className="flex items-center gap-3 border-b border-white/[0.07] bg-[#1B2230] px-7 py-3 text-[12px] font-medium text-amber-200">
               <Lock size={16} strokeWidth={1.8} className="shrink-0 text-[#C77923]" />
               <p>
                 Nome, imagens e link de origem dos produtos ficam ocultos no plano gratuito.{" "}
@@ -771,22 +771,22 @@ const TrendingProductsPage = () => {
             </div>
           ) : null}
 
-          <div className="flex min-h-[62px] flex-col gap-3 border-b border-black/[0.06] px-7 py-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex min-h-[62px] flex-col gap-3 border-b border-white/[0.07] px-7 py-3 sm:flex-row sm:items-center sm:justify-between">
             <header className="flex min-w-0 items-center gap-3">
               <button
                 type="button"
                 onClick={() => navigate(-1)}
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[#101114] transition hover:bg-black/[0.05] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]/35"
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-white transition hover:bg-white/[0.08] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]/35"
                 aria-label="Voltar"
               >
                 <ArrowLeft size={20} strokeWidth={2.1} aria-hidden="true" />
               </button>
-              <h1 className="truncate text-[22px] font-semibold tracking-[-0.04em] text-[#101114] sm:text-[24px]">
+              <h1 className="truncate text-[22px] font-semibold tracking-[-0.04em] text-white sm:text-[24px]">
                 Produtos em Alta
               </h1>
             </header>
-            <div className="inline-flex h-9 shrink-0 overflow-hidden rounded-full border border-black/[0.08] bg-white text-[12px] shadow-[0_8px_18px_rgba(17,17,17,0.035)]">
-              <span className="flex items-center border-r border-black/[0.06] px-4 font-semibold text-[#667085]">Produtos listados</span>
+            <div className="inline-flex h-9 shrink-0 overflow-hidden rounded-full border border-white/[0.10] bg-[#171E2C] text-[12px] shadow-[0_8px_18px_rgba(0,0,0,0.18)]">
+              <span className="flex items-center border-r border-white/[0.08] px-4 font-semibold text-white/65">Produtos listados</span>
               <span className="flex items-center px-4 font-semibold text-emerald-600">{formatNumber(totalCount)}</span>
             </div>
           </div>
@@ -794,21 +794,21 @@ const TrendingProductsPage = () => {
 
 
           {weeklyTrends.length > 0 ? (
-            <section className="border-b border-black/[0.06] bg-[#FAFBFD] px-7 py-5">
+            <section className="border-b border-white/[0.07] bg-[#121927] px-7 py-5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <h2 className="text-[15px] font-semibold text-[#111827]">Tendências da semana</h2>
-                  <p className="mt-1 text-[12px] text-[#667085]">Termos mais procurados no Mercado Livre, separados do ranking de vendas</p>
+                  <h2 className="text-[15px] font-semibold text-white">Tendências da semana</h2>
+                  <p className="mt-1 text-[12px] text-white/60">Termos mais procurados no Mercado Livre, separados do ranking de vendas</p>
                 </div>
-                <span className="rounded-full bg-[#EAF0FF] px-3 py-1 text-[11px] font-semibold text-[#2455B8]">Atualização semanal · Mercado Livre</span>
+                <span className="rounded-full border border-blue-400/20 bg-blue-500/10 px-3 py-1 text-[11px] font-semibold text-blue-300">Atualização semanal · Mercado Livre</span>
               </div>
               <div className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
                 {weeklyTrends.slice(0, 12).map((trend, index) => (
                   <a key={`${trend.keyword}-${trend.category}-${index}`} href={trend.source_url ?? "#"} target="_blank" rel="noreferrer"
-                    className="flex min-w-0 items-center justify-between gap-3 rounded-[10px] border border-black/[0.06] bg-white px-3 py-2.5 transition hover:border-[#2563EB]/30">
+                    className="flex min-w-0 items-center justify-between gap-3 rounded-[10px] border border-white/[0.08] bg-[#1A2231] px-3 py-2.5 transition hover:border-blue-400/50 hover:bg-[#202B3D]">
                     <span className="min-w-0">
-                      <span className="block truncate text-[12px] font-semibold text-[#202633]">{trend.keyword}</span>
-                      <span className="mt-0.5 block truncate text-[10px] text-[#8A93A3]">{trend.category ?? "Brasil"}</span>
+                      <span className="block truncate text-[12px] font-semibold text-white">{trend.keyword}</span>
+                      <span className="mt-0.5 block truncate text-[10px] text-white/55">{trend.category ?? "Brasil"}</span>
                     </span>
                     <span className="shrink-0 text-[10px] font-semibold text-[#2563EB]">
                       {trend.trend_group === "fastest_growing" ? "Em crescimento" : trend.trend_group === "most_wanted" ? "Mais buscado" : "Popular"}
