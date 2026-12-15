@@ -246,10 +246,11 @@ Deno.serve(async (req) => {
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        model: "google/gemini-3-pro-image",
+        model: "google/gemini-3.1-flash-image",
         messages: [{ role: "user", content }],
         modalities: ["image", "text"],
       }),
+      signal: AbortSignal.timeout(120_000),
     });
 
     if (!aiRes.ok) {
@@ -298,7 +299,11 @@ Deno.serve(async (req) => {
 
     return json({ character, signedUrl: signed?.signedUrl ?? null });
   } catch (error) {
-    console.error("generate-ai-character:", (error as Error).message);
-    return json({ error: (error as Error).message }, 500);
+    const message = (error as Error).message || "Erro inesperado";
+    console.error("generate-ai-character:", message);
+    if (message.toLowerCase().includes("timeout") || message.toLowerCase().includes("abort")) {
+      return json({ error: "A geração demorou mais que o limite. Tente novamente; a solicitação foi encerrada com segurança." }, 504);
+    }
+    return json({ error: message }, 500);
   }
 });
