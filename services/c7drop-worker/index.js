@@ -58,7 +58,7 @@ async function verifyLogin(credentials) {
     const submit = page.getByRole("button", { name: /entrar/i }).first();
     if (await submit.count()) await submit.click();
     else await page.locator('button[type="submit"], input[type="submit"]').first().click();
-    await page.waitForTimeout(9000);
+    await page.waitForTimeout(12000);
 
     if (await hasChallenge(page)) {
       return { status: "manual_action_required", message: "A C7Drop apresentou uma validação de segurança/CAPTCHA. Conclua o acesso manualmente no site do fornecedor.", metadata: { url: page.url(), challenge: true } };
@@ -66,18 +66,20 @@ async function verifyLogin(credentials) {
 
     const currentUrl = new URL(page.url());
     const stillOnLogin = await page.locator('input[type="password"]').count() > 0;
-    const bodyText = (await page.locator("body").innerText().catch(() => "")).slice(0, 6000);
+    const rawBodyText = await page.locator("body").innerText().catch(() => "");
+    const bodyText = rawBodyText.replaceAll(credentials.email, "[email]").slice(0, 6000);
     const successText = /minha conta|meus pedidos|sair|minha área|minha area|olá[,! ]/i.test(bodyText);
     const successUrl = currentUrl.pathname !== loginPath;
     if (!stillOnLogin && (successText || successUrl)) {
       return { status: "connected", message: "Login validado com sucesso no site oficial da C7Drop.", metadata: { url: currentUrl.href, verified_at: new Date().toISOString() } };
     }
 
-    const invalidText = /senha incorreta|senha que você digitou|senha que voce digitou|email ou senha|credenciais inválidas|credenciais invalidas|usuário não encontrado|usuario nao encontrado|não encontramos sua conta|nao encontramos sua conta/i.test(bodyText);
+    const invalidText = /senha incorreta|senha que você digitou|senha que voce digitou|email ou senha|credenciais inválidas|credenciais invalidas|usuário não encontrado|usuario nao encontrado|não encontramos sua conta|nao encontramos sua conta|(?:senha|e-?mail).{0,80}(?:inválid|incorret|não confere|nao confere)|(?:inválid|incorret).{0,80}(?:senha|e-?mail)/i.test(bodyText);
     if (invalidText) {
       return { status: "invalid_credentials", message: "A C7Drop recusou o e-mail ou a senha informados. Confira os dados e tente novamente.", metadata: { url: currentUrl.href } };
     }
-    return { status: "manual_action_required", message: "O site não apresentou uma confirmação clara do login. É necessária validação manual para não marcar a conta incorretamente como conectada.", metadata: { url: currentUrl.href, login_form_visible: stillOnLogin } };
+    const visibleError = bodyText.match(/(?:erro|falha|não foi possível|nao foi possivel|tente novamente)[^\n]{0,180}/i)?.[0] ?? null;
+    return { status: "manual_action_required", message: visibleError ? `A C7Drop não confirmou o login: ${visibleError}` : "O site não apresentou uma confirmação clara do login. É necessária validação manual para não marcar a conta incorretamente como conectada.", metadata: { url: currentUrl.href, login_form_visible: stillOnLogin, page_title: await page.title().catch(() => ""), page_text_excerpt: bodyText.slice(0, 1200), password_field_count: await page.locator('input[type="password"]').count() } };
   } finally {
     await context.close().catch(() => {});
     await browser.close().catch(() => {});
