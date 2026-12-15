@@ -15,7 +15,6 @@ import { usePlanLimits } from "@/hooks/usePlanLimits";
 import { veloToast } from "@/components/ui/velo-toast";
 import { startMercadoLivreOAuth } from "@/lib/mercadoLivreOAuth";
 import { salvarRetornoMl } from "@/lib/mlOauthRetorno";
-import { getAdminPanelStyle, setAdminPanelStyle, type AdminPanelStyle } from "@/lib/adminPanelStyle";
 import { useSandboxMode } from "@/lib/sandboxMode";
 import { MlConnectedAccount, useMlAccountInfo } from "@/components/dashboard/MlConnectedAccount";
 import {
@@ -282,44 +281,6 @@ const PlanSeal = () => {
   );
 };
 
-const AdminPanelStyleField = () => {
-  const [selectedStyle, setSelectedStyle] = useState<AdminPanelStyle>(() => getAdminPanelStyle());
-  const options: Array<{ label: "Old" | "Atual"; value: AdminPanelStyle }> = [
-    { label: "Old", value: "old" },
-    { label: "Atual", value: "current" },
-  ];
-
-  const handleStyleChange = (style: AdminPanelStyle) => {
-    setSelectedStyle(style);
-    setAdminPanelStyle(style);
-  };
-
-  return (
-    <FieldRow label="Estilo de painel admin" desc="Controle reservado para administradores." fieldLabel="Versão">
-      <div className="grid h-[38px] grid-cols-2 gap-1 rounded-[9px] border border-[#E6E6E6] bg-[#F7F7F7] p-1 shadow-[0_1px_2px_rgba(0,0,0,0.03)] dark:border-white/15 dark:bg-white/5">
-        {options.map((option) => {
-          const active = selectedStyle === option.value;
-          return (
-            <button
-              key={option.value}
-              type="button"
-              aria-pressed={active}
-              onClick={() => handleStyleChange(option.value)}
-              className={`rounded-[6px] text-[12.5px] font-medium transition ${
-                active
-                  ? "bg-white text-[#111113] shadow-[0_1px_3px_rgba(0,0,0,0.08)] dark:bg-white dark:text-black"
-                  : "text-[#8A8A8A] hover:text-[#111113] dark:text-zinc-500 dark:hover:text-white"
-              }`}
-            >
-              {option.label}
-            </button>
-          );
-        })}
-      </div>
-    </FieldRow>
-  );
-};
-
 const SandboxField = ({ accountKey }: { accountKey?: string | null }) => {
   const [enabled, setEnabled] = useSandboxMode(accountKey);
   const options = [
@@ -575,8 +536,6 @@ const ProfileTab = () => {
 
       {isAdmin && (
         <>
-          <AdminPanelStyleField />
-          <div className={rowDivider} />
           <SandboxField accountKey={user?.id ?? user?.email ?? null} />
           <div className={rowDivider} />
         </>
