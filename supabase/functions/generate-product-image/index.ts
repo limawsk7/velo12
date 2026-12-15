@@ -111,26 +111,23 @@ const inicioDoMes = () => {
  * navegador.
  */
 async function lerCota(admin: ReturnType<typeof createClient>, userId: string) {
-  const [assinatura, perfil] = await Promise.all([
-    admin
-      .from("subscriptions")
-      .select("plan,status")
-      .eq("user_id", userId)
-      .in("status", ["active", "authorized", "trialing", "trial"])
-      .order("updated_at", { ascending: false, nullsFirst: false })
-      .limit(1)
-      .maybeSingle(),
-    admin.from("profiles").select("plano").eq("user_id", userId).maybeSingle(),
-  ]);
+  // O plano do Fornece Admin é a fonte de verdade. Nunca elevar por assinatura antiga.
+  const { data: perfil, error: perfilError } = await admin
+    .from("profiles")
+    .select("plano")
+    .eq("user_id", userId)
+    .maybeSingle();
+  if (perfilError || !perfil) throw new Error("Não foi possível confirmar seu plano no Fornece Admin.");
 
-  const plano = normalizePlanKey(assinatura.data?.plan ?? perfil.data?.plano);
+  const plano = normalizePlanKey(perfil.plano);
   const limite = PLAN_LIMITS[plano].aiImagesPerMonth;
 
-  const { count } = await admin
+  const { count, error: consumoError } = await admin
     .from("ai_image_generations")
     .select("id", { count: "exact", head: true })
     .eq("user_id", userId)
     .gte("created_at", inicioDoMes());
+  if (consumoError || count === null) throw new Error("Não foi possível conferir seu consumo mensal de imagens.");
 
   const usadas = count ?? 0;
   return {
@@ -170,7 +167,13 @@ Deno.serve(async (req) => {
     // Cota antes de qualquer chamada paga: sem isso o gratuito consome crédito
     // de IA mesmo depois de estourar o teto.
     const admin = createClient(SUPABASE_URL, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
-    const cota = await lerCota(admin, userData.user.id);
+    let cota;
+    try {
+      cota = await lerCota(admin, userData.user.id);
+    } catch (quotaError) {
+      console.error("Não foi possível validar a cota de imagens:", quotaError);
+      return json({ error: "Não foi possível confirmar seu plano e limite de imagens. Tente novamente em instantes." }, 503);
+    }
     if (!cota.ilimitado && cota.restantes !== null && cota.restantes <= 0) {
       return json(
         {
