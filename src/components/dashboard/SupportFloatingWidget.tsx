@@ -112,6 +112,8 @@ const SupportFloatingWidget = () => {
   const finishTicketForCustomer = async (ticketId: string) => {
     if (!ticketId) return;
 
+    // Abre o widget para apresentar a avaliação mesmo se o cliente o deixou minimizado.
+    setOpen(true);
     // Fecha a conversa na interface imediatamente, sem esperar consulta ou realtime.
     setActiveSupportTicketId(null);
     setSelectedTicketId(null);
@@ -168,7 +170,7 @@ const SupportFloatingWidget = () => {
   }, [helpQuery]);
 
   useEffect(() => {
-    if (!user?.id || !open) return;
+    if (!user?.id) return;
 
     let active = true;
 
@@ -227,10 +229,10 @@ const SupportFloatingWidget = () => {
       )
       .subscribe();
 
-    const poll = window.setInterval(() => void loadTickets(), 2500);
+    const poll = open ? window.setInterval(() => void loadTickets(), 5000) : null;
     return () => {
       active = false;
-      window.clearInterval(poll);
+      if (poll) window.clearInterval(poll);
       void supabase.removeChannel(channel);
     };
   }, [open, user?.id, selectedTicketId]);
