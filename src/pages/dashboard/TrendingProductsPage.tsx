@@ -38,8 +38,6 @@ import { supabase } from "@/integrations/supabase/client";
 import { veloToast } from "@/components/ui/velo-toast";
 import type { ExampleProduct } from "@/types/onboarding";
 import { isAdminEmail } from "@/lib/adminAccess";
-import { displayOrdersCountFor, displayRatingFor } from "@/lib/catalogFilters";
-import { formatReviewCount } from "@/components/dashboard/ProductCard";
 
 type Period = "today" | "week" | "month";
 type SortBy = "score" | "demand" | "margin" | "rating" | "recent" | "price_asc" | "price_desc";
@@ -118,7 +116,6 @@ const emptyFilterRanges: FilterRanges = {
 
 const sortOptions: Array<{ label: string; value: SortBy }> = [
   { label: "Mais vendidos", value: "demand" },
-  { label: "Ranking Velo", value: "score" },
   { label: "Maior margem", value: "margin" },
   { label: "Melhor avaliação", value: "rating" },
   { label: "Mais recente", value: "recent" },
@@ -128,7 +125,7 @@ const sortOptions: Array<{ label: string; value: SortBy }> = [
 
 const filterMetricRows: Array<{ key: FilterRangeKey; label: string; icon: LucideIcon }> = [
   { key: "price", label: "Preço", icon: Tag },
-  { key: "sales", label: "Vendas", icon: ShoppingCart },
+  { key: "sales", label: "Posição no ranking", icon: ChartNoAxesColumnIncreasing },
   { key: "revenue", label: "Receita", icon: CircleDollarSign },
   { key: "shopProducts", label: "Produtos da loja", icon: Store },
   { key: "productImages", label: "Imagens do produto", icon: ImageIcon },
@@ -1278,15 +1275,10 @@ const TrendingProductsPage = () => {
                 </thead>
                 <tbody>
                   {visibleProducts.map((product) => {
-                    const veloSales = Number(product.velo_units_sold ?? 0);
-                    const veloOrders = Number(product.velo_orders_count ?? 0);
-                    const veloStores = Number(product.velo_publications_count ?? 0);
                     const demand = 0;
                     const rankPosition = Number(product.rank_position ?? 0);
                     const rating = Number(product.rating ?? 0);
                     // Mesma nota e contagem exibidas no card do catálogo (ver catalogFilters).
-                    const displayRating = displayRatingFor(product.id);
-                    const displayReviews = displayOrdersCountFor(product.id);
                     const price = Number(product.suggested_price ?? product.original_price ?? product.cost_price ?? 0);
                     const cost = Number(product.cost_price ?? 0);
                     const hasPrice = price > 0;
@@ -1374,9 +1366,8 @@ const TrendingProductsPage = () => {
                           </td>
                           <td className="px-3 py-4 text-center align-middle">
                             <span className="inline-flex max-w-full items-center justify-center gap-1.5 whitespace-nowrap text-[13px] font-semibold text-[#2B2F3A]">
-                              {displayRating.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}
-                              <Star size={14} fill="#111827" stroke="none" />
-                              <span className="truncate font-medium text-[#7E8798]">({formatReviewCount(displayReviews)})</span>
+                              {product.rating !== null && product.rating !== undefined ? Number(product.rating).toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 }) : "—"}
+                              {product.rating !== null && product.rating !== undefined ? <Star size={14} fill="#111827" stroke="none" /> : null}
                             </span>
                           </td>
                           <td className="px-3 py-4 align-middle">
@@ -1449,11 +1440,8 @@ const TrendingProductsPage = () => {
                                       { label: "Custo estimado", value: hasCost ? formatBRL(cost) : "Não encontrado", hint: "base do fornecedor" },
                                       { label: "Lucro bruto", value: hasPrice && hasCost ? formatBRL(profit) : "—", hint: "antes de taxas e tráfego" },
                                       { label: "Margem", value: hasPrice && hasCost ? formatPercent(marginPercent) : "—", hint: "saúde da oferta" },
-                                      { label: "Receita mensal", value: formatBRL(monthlyRevenue), hint: "preço x vendas" },
                                       { label: "Estoque", value: stock === null ? "Sem dado" : formatNumber(stock), hint: "risco de ruptura" },
-                                      { label: "Avaliação", value: displayRating.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 }), hint: "prova de satisfação" },
-                                       { label: "Vendas na Velo", value: formatNumber(veloSales), hint: `${formatNumber(veloOrders)} pedidos reais` },
-                                       { label: "Lojas vendendo", value: formatNumber(veloStores), hint: "usuários que publicaram" },
+                                      { label: "Avaliação", value: product.rating !== null && product.rating !== undefined ? Number(product.rating).toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 }) : "Não informado", hint: "Mercado Livre" },
                                        { label: "Coletado em", value: formatDateTime(product.scraped_at), hint: "recência do dado" },
                                     ].map((metric) => (
                                       <div key={metric.label} className="rounded-[8px] border border-black/[0.06] bg-white p-3">
