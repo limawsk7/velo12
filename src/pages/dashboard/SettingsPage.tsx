@@ -932,55 +932,21 @@ const IntegrationsTab = () => {
 
 /* ══ Plan ════════════════════════════════════════════════ */
 const PLAN_DATA = [
+  { id: "gratis", name: "Grátis", price: "R$0", period: "", description: "Para explorar o Fornece Cloud sem compromisso antes de começar a vender.", features: ["Exploração do catálogo", "Dashboard demonstrativo", "IA básica de teste"] },
   {
-    id: "gratis",
-    name: "Grátis",
-    price: "R$0",
-    period: "/mês",
-    description: "Para explorar a Velo sem compromisso antes de começar a vender.",
-    features: ["Exploração do catálogo", "Dashboard demonstrativo", "IA básica de teste"],
+    id: "base", name: "Base", price: "R$97,00", period: "15 dias de acesso", paymentNote: "ou 12x de R$ 10,10",
+    description: "Para começar a organizar e acelerar suas publicações.",
+    features: ["Até 50 anúncios ativos no Mercado Livre", "50 publicações durante o período", "1 marketplace conectado", "1 página de vendas", "20 imagens com IA", "3 avatares IA", "40 mensagens Atlas por dia", "Analytics e monitoramento básicos"],
   },
   {
-    id: "base",
-    name: "Base",
-    price: "R$39,90",
-    period: "/mês",
-    description: "Pra quem quer começar a vender sem travar no operacional.",
-    features: [
-      "Até 50 produtos publicados",
-      "1 marketplace conectado",
-      "1 página de vendas por IA",
-      "Catálogo validado completo",
-      "Analytics básico",
-    ],
+    id: "pro", name: "Pro", price: "R$149,90", period: "30 dias de acesso", paymentNote: "ou 12x de R$ 15,57",
+    description: "Mais capacidade, automação e ferramentas para crescer.",
+    features: ["Até 300 anúncios ativos no Mercado Livre", "300 publicações durante o período", "Publicação em lote e com variações", "Sincronização automática de preço e estoque", "Até 2 marketplaces conectados", "3 agentes IA e 3 automações", "10 páginas de vendas e 3 lojas", "100 imagens e 10 vídeos IA", "10 avatares IA e 150 mensagens Atlas/dia", "Relatórios avançados e suporte prioritário"],
   },
   {
-    id: "pro",
-    name: "Pro",
-    price: "R$79,80",
-    period: "/mês",
-    description: "Para validar produtos, publicar com segurança e operar com IA sem complexidade.",
-    features: [
-      "Até 30 produtos publicados",
-      "Até 2 marketplaces conectados",
-      "Até 3 agentes IA",
-      "Automações limitadas",
-      "Analytics básico",
-    ],
-  },
-  {
-    id: "business",
-    name: "Business",
-    price: "R$189,90",
-    period: "/mês",
-    description: "Para quem quer escalar catálogo, automações e análise avançada sem limites.",
-    features: [
-      "Produtos ilimitados",
-      "Marketplaces ilimitados",
-      "Agentes IA ilimitados",
-      "Automações ilimitadas",
-      "IA estratégica avançada",
-    ],
+    id: "business", name: "Business", price: "R$297,00", period: "Acesso vitalício", paymentNote: "ou 12x de R$ 30,76",
+    description: "A experiência completa, com acesso sem mensalidade.",
+    features: ["Anúncios ilimitados no Mercado Livre", "Publicações sem limite mensal", "Publicação em lote e com variações", "Sincronização automática de preço e estoque", "Marketplaces ilimitados", "Agentes IA e automações ilimitados", "Páginas de vendas e lojas ilimitadas", "300 imagens e 30 vídeos IA por mês", "30 avatares IA e 400 mensagens Atlas/dia", "Analytics premium e monitoramento premium", "Respostas automáticas ilimitadas", "Relatórios avançados, API e suporte dedicado"],
   },
 ];
 
@@ -1005,7 +971,7 @@ const PlanTab = () => {
             Escolha seu plano
           </h2>
           <p className="mt-1 max-w-[520px] text-[13px] leading-relaxed text-[#737373] dark:text-zinc-400">
-            Compare os três planos atuais da Velo e escolha o nível ideal para sua operação.
+            Compare os três planos do Fornece Cloud e escolha o nível ideal para sua operação.
           </p>
         </div>
         <span className="inline-flex w-fit items-center gap-2 rounded-full border border-[#E8E8E8] bg-white px-3 py-1.5 text-[11px] font-semibold text-[#3F3F46] shadow-[0_10px_24px_rgba(15,15,15,0.04)] dark:border-white/10 dark:bg-zinc-950 dark:text-zinc-200">
@@ -1057,10 +1023,13 @@ const PlanTab = () => {
                 {p.description}
               </p>
 
-              <div className="mt-5 flex items-end gap-1 text-[#111113] dark:text-white">
+              <div className="mt-5 flex flex-wrap items-end gap-x-2 gap-y-1 text-[#111113] dark:text-white">
                 <span className="text-[34px] font-semibold leading-none tracking-[-0.045em]">{p.price}</span>
                 <span className="pb-1 text-[12px] text-[#737373] dark:text-zinc-400">{p.period}</span>
               </div>
+              {"paymentNote" in p && p.paymentNote && (
+                <p className="mt-2 text-[12px] text-[#737373] dark:text-zinc-400">{p.paymentNote}</p>
+              )}
 
               <PremiumActionButton
                 type="button"
@@ -1072,7 +1041,7 @@ const PlanTab = () => {
                 {sandboxPlansEnabled ? "Testar no Sandbox" : isCurrent ? "Plano atual" : "Fazer upgrade"}
               </PremiumActionButton>
 
-              {!isCurrent && !sandboxPlansEnabled && <MonthlyRenewalNotice cycle="monthly" />}
+              
               <ul className="mt-5 flex-1 space-y-3">
                 {p.features.map((f) => (
                   <li key={f} className="flex items-start gap-2 text-[12px] leading-snug text-[#27272A] dark:text-zinc-200">
