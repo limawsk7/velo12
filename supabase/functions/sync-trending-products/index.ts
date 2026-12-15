@@ -129,8 +129,13 @@ async function fetchProduct(productId: string, token: string): Promise<MlProduct
   const res = await fetch(`https://api.mercadolibre.com/products/${productId}`, {
     headers: { Authorization: `Bearer ${token}` },
   });
-  if (!res.ok) return null;
-  return await res.json();
+  if (!res.ok) {
+    console.error(`[sync-trending] product ${productId} status:`, res.status);
+    return null;
+  }
+  const product = await res.json();
+  if (!product?.name) console.warn(`[sync-trending] product ${productId} sem nome; campos:`, Object.keys(product ?? {}));
+  return product;
 }
 
 type ProductItem = {
@@ -145,12 +150,21 @@ async function fetchProductItems(productId: string, token: string): Promise<Prod
     `https://api.mercadolibre.com/products/${productId}/items?limit=20`,
     { headers: { Authorization: `Bearer ${token}` } },
   );
-  if (!res.ok) return [];
+  if (!res.ok) {
+    console.error(`[sync-trending] product items ${productId} status:`, res.status);
+    return [];
+  }
   const data = await res.json();
   const rows = (data?.results ?? []) as any[];
+  if (!rows.length) console.warn(`[sync-trending] product ${productId} sem ofertas; response keys:`, Object.keys(data ?? {}));
   return rows
-    .filter((r) => r.currency_id === "BRL" && typeof r.price === "number" && r.price > 0)
-    .map((r) => ({ item_id: r.item_id, price: r.price, currency_id: r.currency_id, permalink: r.permalink }));
+    .map((r) => ({
+      item_id: String(r.item_id ?? r.id ?? ""),
+      price: Number(r.price ?? r.sale_price ?? 0),
+      currency_id: String(r.currency_id ?? ""),
+      permalink: r.permalink,
+    }))
+    .filter((r) => r.currency_id === "BRL" && Number.isFinite(r.price) && r.price > 0);
 }
 
 function median(nums: number[]): number {
@@ -329,12 +343,18 @@ Deno.serve(async (req) => {
       for (const hi of highlights) {
         try {
           const prod = await fetchProduct(hi.id, token);
-          if (!prod || !prod.name) continue;
+          if (!prod || !prod.name) {
+            summary.errors.push({ ml_product_id: hi.id, stage: "product_details_unavailable" });
+            continue;
+          }
 
           const items = await fetchProductItems(hi.id, token);
           const prices = items.map((i) => i.price);
           const sellPriceBrl = +median(prices).toFixed(2);
-          if (sellPriceBrl <= 0) continue;
+          if (sellPriceBrl <= 0) {
+            summary.errors.push({ ml_product_id: hi.id, stage: "no_valid_brl_offer", offers_found: items.length });
+            continue;
+          }
 
           const permalink = items[0]?.permalink ?? `https://www.mercadolivre.com.br/p/${hi.id}`;
           const images = extractImages(prod);
