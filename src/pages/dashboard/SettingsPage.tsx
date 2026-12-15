@@ -17,8 +17,6 @@ import { startMercadoLivreOAuth } from "@/lib/mercadoLivreOAuth";
 import { salvarRetornoMl } from "@/lib/mlOauthRetorno";
 import { getAdminPanelStyle, setAdminPanelStyle, type AdminPanelStyle } from "@/lib/adminPanelStyle";
 import { useSandboxMode } from "@/lib/sandboxMode";
-import MercadoPagoIntegrationCard from "@/components/dashboard/MercadoPagoIntegrationCard";
-import ShopifyIntegrationCard from "@/components/dashboard/ShopifyIntegrationCard";
 import { MlConnectedAccount, useMlAccountInfo } from "@/components/dashboard/MlConnectedAccount";
 import {
   DEFAULT_NOTIFICATION_PREFERENCES,
@@ -713,20 +711,6 @@ const IntegrationsTab = () => {
     <div>
       <h2 className="text-[18px] font-semibold text-[#0A0A0A] dark:text-white mb-1">Integrações</h2>
       <p className="text-[13px] text-[#737373] dark:text-zinc-400 mb-5">Conecte suas plataformas de venda e recebimento.</p>
-
-      {isAdmin && (
-        <div className="mb-4">
-          <h3 className="mb-2 text-[13px] font-semibold text-[#0A0A0A] dark:text-white">Pagamentos</h3>
-          <MercadoPagoIntegrationCard />
-        </div>
-      )}
-
-      {isAdmin && (
-        <div className="mb-4">
-          <h3 className="mb-2 text-[13px] font-semibold text-[#0A0A0A] dark:text-white">Loja</h3>
-          <ShopifyIntegrationCard />
-        </div>
-      )}
 
       <h3 className="mb-2 text-[13px] font-semibold text-[#0A0A0A] dark:text-white">Marketplaces</h3>
 
