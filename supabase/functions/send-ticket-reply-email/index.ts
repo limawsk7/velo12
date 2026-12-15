@@ -122,14 +122,13 @@ Deno.serve(async (req) => {
     const currentUser = userData.user;
     if (authError || !currentUser) return json({ error: "Não autenticado" }, 401);
 
-    const { data: roleData } = await adminClient
-      .from("user_roles")
-      .select("role")
-      .eq("user_id", currentUser.id)
-      .eq("role", "admin")
-      .maybeSingle();
+    const [{ data: roleData }, { data: profileAdmin }] = await Promise.all([
+      adminClient.from("user_roles").select("role").eq("user_id", currentUser.id).eq("role", "admin").maybeSingle(),
+      adminClient.from("profiles").select("is_admin").eq("user_id", currentUser.id).maybeSingle(),
+    ]);
 
-    const isAdmin = roleData?.role === "admin" || ADMIN_EMAILS.has((currentUser.email ?? "").toLowerCase());
+    const isAdmin = roleData?.role === "admin" || profileAdmin?.is_admin === true ||
+      ADMIN_EMAILS.has((currentUser.email ?? "").toLowerCase());
     if (!isAdmin) return json({ error: "Acesso negado" }, 403);
 
     const body = await req.json().catch(() => ({}));
