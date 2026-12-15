@@ -468,67 +468,54 @@ const TrendingProductsPage = () => {
 
   useEffect(() => {
     let mounted = true;
-    const fetchTrendingProducts = async () => {
+    let retryTimer: ReturnType<typeof window.setTimeout> | null = null;
+
+    const loadProducts = async (showLoading: boolean) => {
+      if (showLoading) setLoading(true);
       setError(null);
-      setLoading(true);
 
-      let { data, error: rpcError } = await (supabase as unknown as TrendingProductsRpcClient).rpc("get_trending_products", {
-        niche,
-        period,
-        sort_by: sortBy,
-        page,
-        page_size: PAGE_SIZE,
-      });
+      try {
+        const { data, error: rpcError } = await (supabase as unknown as TrendingProductsRpcClient).rpc("get_trending_products", {
+          niche, period, sort_by: sortBy, page, page_size: PAGE_SIZE,
+        });
+        if (rpcError) throw new Error(rpcError.message || "Não foi possível consultar o ranking do Mercado Livre.");
+        if (!mounted) return;
 
-      // Se o ranking ainda estiver vazio, o administrador inicia a primeira coleta.
-      if (!rpcError && (!data || data.length === 0) && isAdmin) {
-        const { error: syncError } = await supabase.functions.invoke("sync-trending-products", { body: {} });
-        if (syncError) {
-          console.warn("[trending-products] falha na sincronização inicial:", syncError.message);
-        } else {
-          const refreshed = await (supabase as unknown as TrendingProductsRpcClient).rpc("get_trending_products", {
-            niche,
-            period,
-            sort_by: sortBy,
-            page,
-            page_size: PAGE_SIZE,
-          });
-          data = refreshed.data;
-          rpcError = refreshed.error;
+        setProducts(data ?? []);
+
+        if ((!data || data.length === 0) && isAdmin) {
+          void supabase.functions.invoke("sync-trending-products", { body: {} })
+            .then(({ error: syncError }) => {
+              if (syncError) console.warn("[trending-products] falha na sincronização:", syncError.message);
+            })
+            .catch((syncError) => console.warn("[trending-products] erro inesperado na sincronização:", syncError));
+
+          retryTimer = window.setTimeout(async () => {
+            try {
+              const refreshed = await (supabase as unknown as TrendingProductsRpcClient).rpc("get_trending_products", {
+                niche, period, sort_by: sortBy, page, page_size: PAGE_SIZE,
+              });
+              if (!mounted) return;
+              if (refreshed.error) throw new Error(refreshed.error.message || "Falha ao atualizar o ranking.");
+              setProducts(refreshed.data ?? []);
+            } catch (refreshError) {
+              console.warn("[trending-products] não foi possível atualizar após a sincronização:", refreshError);
+            }
+          }, 20000);
         }
-      }
-
-      const { data: trendData, error: trendError } = await (supabase as any)
-        .from("trending_search_trends")
-        .select("keyword,category,trend_group,source_url")
-        .order("collected_at", { ascending: false })
-        .limit(120);
-      if (!trendError && trendData) {
-        const uniqueTrends = new Map<string, { keyword: string; category: string | null; trend_group: string; source_url: string | null }>();
-        for (const row of trendData) {
-          const key = `${row.keyword}|${row.category}|${row.trend_group}`;
-          if (!uniqueTrends.has(key)) uniqueTrends.set(key, row);
-        }
-        if (mounted) setWeeklyTrends(Array.from(uniqueTrends.values()).slice(0, 36));
-      }
-
-      if (!mounted) return;
-
-      if (rpcError) {
+      } catch (loadError) {
+        if (!mounted) return;
         setProducts([]);
-        setError(rpcError.message || "Não foi possível carregar os produtos em alta.");
-        setLoading(false);
-        return;
+        setError(loadError instanceof Error ? loadError.message : "Não foi possível carregar os produtos em alta.");
+      } finally {
+        if (mounted) setLoading(false);
       }
-
-      setProducts(data ?? []);
-      setLoading(false);
     };
 
-    fetchTrendingProducts();
-
+    void loadProducts(true);
     return () => {
       mounted = false;
+      if (retryTimer) window.clearTimeout(retryTimer);
     };
   }, [isAdmin, niche, page, sortBy]);
 
