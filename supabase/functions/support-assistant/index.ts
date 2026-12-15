@@ -194,19 +194,34 @@ async function buscarAjuda(admin: SupabaseClient, consulta: string) {
 }
 
 async function escalar(admin: SupabaseClient, userId: string, motivo: string, resumo: string, diag: unknown) {
-  const { data: aberto } = await admin.from("support_escalations").select("id")
+  const { data: aberto, error: lookupError } = await admin.from("support_escalations").select("id")
     .eq("user_id", userId).neq("status", "resolvido").maybeSingle();
+  if (lookupError) throw lookupError;
+
+  let escalationId: string;
   if (aberto) {
-    await admin.from("support_escalations").update({
+    const { data, error } = await admin.from("support_escalations").update({
       reason: motivo, summary: resumo, updated_at: new Date().toISOString(),
       ...(diag ? { ml_diagnostic: diag } : {}),
-    }).eq("id", aberto.id);
+    }).eq("id", aberto.id).select("id").single();
+    if (error) throw error;
+    escalationId = data.id;
   } else {
-    await admin.from("support_escalations").insert({ user_id: userId, reason: motivo, summary: resumo, ml_diagnostic: diag ?? null });
+    const { data, error } = await admin.from("support_escalations").insert({
+      user_id: userId, reason: motivo, summary: resumo, ml_diagnostic: diag ?? null,
+    }).select("id").single();
+    if (error) throw error;
+    escalationId = data.id;
   }
-  return { ok: true };
-}
 
+  // The database trigger must create the matching ticket before the customer
+  // is told that the team was notified. Never silently report a false success.
+  const { data: link, error: linkError } = await admin.from("support_ai_ticket_links")
+    .select("ticket_id").eq("escalation_id", escalationId).maybeSingle();
+  if (linkError) throw linkError;
+  if (!link?.ticket_id) throw new Error("A solicitação foi registrada, mas não foi criada na caixa de entrada do Admin.");
+  return { ok: true, escalation_id: escalationId, ticket_id: link.ticket_id };
+}
 type Part = { text?: string; functionCall?: { name: string; args?: Record<string, unknown> }; functionResponse?: unknown; thoughtSignature?: string };
 type Content = { role: "user" | "model"; parts: Part[] };
 
