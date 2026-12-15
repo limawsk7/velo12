@@ -649,7 +649,6 @@ Deno.serve(async (req) => {
             current_order_id: current_order_id ?? null,
             current_order_number: current_order_number ?? order?.order_number ?? null,
             details: details ?? {},
-            seen_at: new Date().toISOString(),
             last_seen_at: new Date().toISOString(),
             updated_at: new Date().toISOString(),
           }, { onConflict: "worker_id" })
