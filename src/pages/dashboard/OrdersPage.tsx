@@ -1871,7 +1871,7 @@ const OrdersPage = () => {
       queryClient.setQueryData(["c7drop-account", user?.id], account);
       setC7DropAccountModalOpen(false);
       setC7DropAccountManageOpen(false);
-      veloToast.success(account.status === "connected" ? "Conta do fornecedor conectada." : "Conta salva. O bot vai confirmar o login no fornecedor.");
+      veloToast.success(account.status === "connected" ? "Conta do fornecedor conectada." : "Conta salva. O sistema vai verificar o login no fornecedor.");
     },
     onError: (error: unknown) => {
       veloToast.error(error instanceof Error ? error.message : "Não foi possível salvar a conta do fornecedor.");
