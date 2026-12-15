@@ -62,7 +62,7 @@ export const usePlan = (): PlanState => {
         status: plan === "gratis" ? "inactive" : "active",
         loading: false,
       });
-    };;
+    };
 
     void fetchPlan();
     // Revalida o plano durante sessões abertas e sempre que a pessoa volta à aba.
