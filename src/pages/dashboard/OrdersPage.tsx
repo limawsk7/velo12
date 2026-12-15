@@ -343,10 +343,10 @@ const enrichOrdersWithC7Catalog = async <T extends {
   catalog_title?: string | null;
   supplier_url?: string | null;
   product_image?: string | null;
-  catalog_images?: string[] | null;
+  catalog_images?: unknown;
   catalog_product_id?: string | null;
 }>(rows: T[]): Promise<T[]> => {
-  const missing = rows.filter((row) => !row.supplier_url || (!row.product_image && !(row.catalog_images?.length)));
+  const missing = rows.filter((row) => !row.supplier_url || (!row.product_image && !(Array.isArray(row.catalog_images) && row.catalog_images.length > 0)));
   if (!missing.length) return rows;
   const { data: catalog } = await supabase
     .from("catalog_products")
@@ -356,7 +356,7 @@ const enrichOrdersWithC7Catalog = async <T extends {
   if (!catalog?.length) return rows;
   const normalize = (value: string) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
   return rows.map((row) => {
-    if (row.supplier_url && (row.product_image || row.catalog_images?.length)) return row;
+    if (row.supplier_url && (row.product_image || (Array.isArray(row.catalog_images) && row.catalog_images.length > 0))) return row;
     const title = normalize(String(row.catalog_title ?? row.product_title ?? ""));
     const tokens = ["carregador", "duplo", "ps5", "dobe", "led"].filter((token) => title.includes(token));
     if (tokens.length < 3) return row;
@@ -375,7 +375,7 @@ const enrichOrdersWithC7Catalog = async <T extends {
       catalog_product_id: row.catalog_product_id ?? match.candidate.id,
       supplier_url: row.supplier_url ?? match.candidate.product_url,
       catalog_title: row.catalog_title ?? match.candidate.title,
-      catalog_images: row.catalog_images?.length ? row.catalog_images : images,
+      catalog_images: Array.isArray(row.catalog_images) && row.catalog_images.length ? row.catalog_images : images,
       product_image: row.product_image ?? images[0] ?? null,
     };
   });
