@@ -1151,6 +1151,8 @@ const TrendingProductsPage = () => {
               {visibleProducts.map((product, index) => {
                 const price = Number(product.suggested_price ?? product.original_price ?? product.cost_price ?? 0);
                 const cost = Number(product.cost_price ?? 0);
+                const hasPrice = price > 0;
+                const hasCost = cost > 0;
                 const profit = price - cost;
                 const marginPercent = getMarginPercent(product);
                 const markup = cost > 0 ? price / cost : null;
@@ -1183,10 +1185,10 @@ const TrendingProductsPage = () => {
                       <p className="select-none truncate text-[14px] font-semibold text-[#111827] blur-[6px]">{product.title}</p>
                       <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] font-medium text-[#6B7280]">
                         <span>
-                          Custo: <span className="font-semibold text-[#111827]">{formatBRL(cost)}</span>
+                          Custo: <span className="font-semibold text-[#111827]">{hasCost ? formatBRL(cost) : "Não informado"}</span>
                         </span>
                         <span>
-                          Venda: <span className="font-semibold text-[#111827]">{formatBRL(price)}</span>
+                          Venda: <span className="font-semibold text-[#111827]">{hasPrice ? formatBRL(price) : "Preço indisponível"}</span>
                         </span>
                         {markup ? (
                           <span className="rounded-full bg-[#F1F2F4] px-2 py-0.5 text-[11px] font-semibold text-[#111827]">
@@ -1258,6 +1260,8 @@ const TrendingProductsPage = () => {
                     const displayReviews = displayOrdersCountFor(product.id);
                     const price = Number(product.suggested_price ?? product.original_price ?? product.cost_price ?? 0);
                     const cost = Number(product.cost_price ?? 0);
+                    const hasPrice = price > 0;
+                    const hasCost = cost > 0;
                     const profit = price - cost;
                     const marginPercent = getMarginPercent(product);
                     const monthlyRevenue = price * demand;
@@ -1423,10 +1427,10 @@ const TrendingProductsPage = () => {
 
                                   <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
                                     {[
-                                      { label: "Preço sugerido", value: formatBRL(price), hint: "valor de venda" },
-                                      { label: "Custo estimado", value: formatBRL(cost), hint: "base do fornecedor" },
-                                      { label: "Lucro bruto", value: formatBRL(profit), hint: "antes de taxas e tráfego" },
-                                      { label: "Margem", value: formatPercent(marginPercent), hint: "saúde da oferta" },
+                                      { label: "Preço sugerido", value: hasPrice ? formatBRL(price) : "Não disponível", hint: "valor de venda" },
+                                      { label: "Custo estimado", value: hasCost ? formatBRL(cost) : "Não encontrado", hint: "base do fornecedor" },
+                                      { label: "Lucro bruto", value: hasPrice && hasCost ? formatBRL(profit) : "—", hint: "antes de taxas e tráfego" },
+                                      { label: "Margem", value: hasPrice && hasCost ? formatPercent(marginPercent) : "—", hint: "saúde da oferta" },
                                       { label: "Receita mensal", value: formatBRL(monthlyRevenue), hint: "preço x vendas" },
                                       { label: "Estoque", value: stock === null ? "Sem dado" : formatNumber(stock), hint: "risco de ruptura" },
                                       { label: "Avaliação", value: displayRating.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 }), hint: "prova de satisfação" },
