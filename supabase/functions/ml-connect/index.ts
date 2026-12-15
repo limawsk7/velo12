@@ -1,5 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+import { PLAN_LIMITS, normalizePlanKey } from "../_shared/plan-limits.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -46,6 +47,22 @@ serve(async (req) => {
   const dbUrl = Deno.env.get("DB_URL") ?? supabaseUrl;
   const dbKey = Deno.env.get("DB_SERVICE_ROLE_KEY") ?? serviceRoleKey;
   const adminClient = createClient(dbUrl, dbKey);
+  // Limite de marketplaces: o plano vem exclusivamente do Fornece Admin.
+  const { data: profile, error: profileError } = await adminClient
+    .from("profiles").select("plano").eq("user_id", userData.user.id).maybeSingle();
+  if (profileError || !profile) return json({ error: "Não foi possível confirmar seu plano. Tente novamente." }, 503);
+  const plan = normalizePlanKey(profile.plano);
+  const marketplaceLimit = PLAN_LIMITS[plan].marketplaces;
+  const { data: integrations, error: integrationsError } = await adminClient
+    .from("user_integrations").select("platform,access_token").eq("user_id", userData.user.id);
+  if (integrationsError) return json({ error: "Não foi possível verificar seus marketplaces conectados." }, 503);
+  const canonicalPlatform = (value: string) => ["ml", "mercadolivre", "mercado_livre"].includes(value.toLowerCase()) ? "mercadolivre" : value.toLowerCase();
+  const connected = new Set((integrations ?? []).filter((item: any) => !!item.access_token).map((item: any) => canonicalPlatform(String(item.platform))));
+  const requestedPlatform = "mercadolivre";
+  if (!connected.has(requestedPlatform) && marketplaceLimit !== null && connected.size >= marketplaceLimit) {
+    return json({ error: `Seu plano ${plan} permite conectar até ${marketplaceLimit} marketplace(s). Faça upgrade para conectar outro.`, code: "marketplace_limit_reached" }, 403);
+  }
+
   const state = crypto.randomUUID();
   // 60 min: no celular o usuário costuma parar no meio do fluxo do ML
   // (login, completar cadastro, código por SMS). Com 10 min o state expirava
