@@ -104,6 +104,22 @@ const SupportFloatingWidget = () => {
     () => tickets.find((ticket) => ticket.id === selectedTicketId) ?? null,
     [selectedTicketId, tickets],
   );
+  useEffect(() => {
+    if (!selectedTicket || selectedTicket.status !== "closed" || selectedTicketId !== selectedTicket.id) return;
+
+    // A conversa foi encerrada pela IA ou pela equipe no Admin.
+    // Limpa a seleção local e retorna imediatamente à tela para abrir um novo chamado.
+    setActiveSupportTicketId(null);
+    setSelectedTicketId(null);
+    setMessages([]);
+    setReply("");
+    setReplyImage(null);
+    setNewConversationText("");
+    setNewConversationImage(null);
+    setComposingNewConversation(false);
+    setTab("home");
+  }, [selectedTicket, selectedTicketId]);
+
   const assistantIsReplying = useMemo(() => {
     if (!selectedTicket || selectedTicket.status !== "open" || messages.length === 0) return false;
     const lastMessage = messages[messages.length - 1];
@@ -255,7 +271,7 @@ const SupportFloatingWidget = () => {
         (payload) => {
           const updatedTicket = payload.new as SupportTicket;
           setTickets((current) => current.map((ticket) => (ticket.id === updatedTicket.id ? updatedTicket : ticket)));
-          if (updatedTicket.status === "closed" && readActiveSupportTicketId() === updatedTicket.id) {
+          if (updatedTicket.status === "closed") {
             setActiveSupportTicketId(null);
           }
         },
