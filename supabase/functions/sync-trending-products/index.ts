@@ -242,11 +242,62 @@ function pickBestAliMatch(mlTitle: string, candidates: AliCandidate[]): { c: Ali
 // ---- Handler -------------------------------------------------------------
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+  if (req.method !== "POST") {
+    return new Response(JSON.stringify({ ok: false, error: "method_not_allowed" }), {
+      status: 405, headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
+  }
 
-  const supabase = createClient(
-    Deno.env.get("SUPABASE_URL")!,
-    Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
-  );
+  const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
+  const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+  const anonKey = Deno.env.get("SUPABASE_ANON_KEY")!;
+  const authorization = req.headers.get("Authorization") ?? "";
+  if (!authorization.startsWith("Bearer ")) {
+    return new Response(JSON.stringify({ ok: false, error: "unauthorized" }), {
+      status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
+  }
+
+  const userClient = createClient(supabaseUrl, anonKey, {
+    global: { headers: { Authorization: authorization } },
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+  const { data: authData, error: authError } = await userClient.auth.getUser();
+  if (authError || !authData.user) {
+    return new Response(JSON.stringify({ ok: false, error: "unauthorized" }), {
+      status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
+  }
+
+  const supabase = createClient(supabaseUrl, serviceRoleKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+  const { data: adminRole, error: roleError } = await supabase
+    .from("user_roles")
+    .select("role")
+    .eq("user_id", authData.user.id)
+    .eq("role", "admin")
+    .limit(1);
+  if (roleError || !adminRole?.length) {
+    return new Response(JSON.stringify({ ok: false, error: "forbidden" }), {
+      status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
+  }
+
+  // Evita repetir a coleta pesada em toda abertura da página.
+  const freshnessCutoff = new Date(Date.now() - 12 * 60 * 60 * 1000).toISOString();
+  const [latestReal, latestStaging] = await Promise.all([
+    supabase.from("trending_products_real").select("updated_at").order("updated_at", { ascending: false }).limit(1),
+    supabase.from("trending_products_staging").select("created_at").order("created_at", { ascending: false }).limit(1),
+  ]);
+  const lastRealAt = latestReal.data?.[0]?.updated_at ?? null;
+  const lastStagingAt = latestStaging.data?.[0]?.created_at ?? null;
+  const latestAt = [lastRealAt, lastStagingAt].filter(Boolean).sort().at(-1) ?? null;
+  if (latestAt && latestAt >= freshnessCutoff) {
+    return new Response(JSON.stringify({ ok: true, skipped: true, reason: "ranking_recently_synced" }), {
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
+  }
 
   const started = Date.now();
   const summary: Record<string, any> = { categories: {}, errors: [] };
