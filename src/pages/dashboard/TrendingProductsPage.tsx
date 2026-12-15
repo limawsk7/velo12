@@ -79,6 +79,7 @@ type TrendingProduct = {
   velo_recent_orders?: number | null;
   external_sales?: number | null;
   total_count: number | null;
+  rank_position: number | null;
 };
 
 type TrendingProductsRpcClient = {
@@ -136,6 +137,7 @@ const filterMetricRows: Array<{ key: FilterRangeKey; label: string; icon: Lucide
 
 const filterCategories = [
   { label: "Eletrônicos", value: "Eletrônicos" },
+  { label: "Games", value: "Games" },
   { label: "Automotivo e Motos", value: "Automotivo" },
   { label: "Bebê e Maternidade", value: "Bebê" },
   { label: "Beleza e Cuidados", value: "Beleza" },
@@ -424,8 +426,33 @@ const TrendingProductsPage = () => {
   const upgradeModal = useUpgradeModal();
   const { user, role } = useAuth();
   const [products, setProducts] = useState<TrendingProduct[]>([]);
+  const [weeklyTrends, setWeeklyTrends] = useState<Array<{ keyword: string; category: string | null; trend_group: string; source_url: string | null }>>([]);
   const [niche, setNiche] = useState<string | null>(null);
   const period: Period = "week";
+
+  useEffect(() => {
+    let active = true;
+    const loadWeeklyTrends = async () => {
+      const { data, error } = await (supabase as any)
+        .from("trending_search_trends")
+        .select("keyword,category,trend_group,source_url")
+        .order("collected_at", { ascending: false })
+        .limit(120);
+      if (!active) return;
+      if (error) {
+        console.warn("[trending-products] não foi possível carregar tendências:", error.message);
+        return;
+      }
+      const unique = new Map<string, { keyword: string; category: string | null; trend_group: string; source_url: string | null }>();
+      for (const row of data ?? []) {
+        const key = `${row.keyword}|${row.category}|${row.trend_group}`;
+        if (!unique.has(key)) unique.set(key, row);
+      }
+      setWeeklyTrends(Array.from(unique.values()).slice(0, 36));
+    };
+    loadWeeklyTrends();
+    return () => { active = false; };
+  }, []);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [presetsOpen, setPresetsOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
@@ -766,7 +793,7 @@ const TrendingProductsPage = () => {
           <div className="flex min-h-12 items-center gap-3 border-b border-black/[0.06] bg-[#FFF7F7] px-7 py-2.5 text-[12px] font-medium text-[#4B5563]">
             <AlertTriangle size={16} strokeWidth={1.5} className="shrink-0 text-[#EAB308]" />
             <p className="line-clamp-2">
-              Produtos em alta usam sinais de demanda, margem e atividade recente para ajudar você a encontrar oportunidades com mais rapidez.
+              Dados oficiais do Mercado Livre: ranking de mais vendidos e tendências de busca atualizadas semanalmente. Não usamos as vendas da sua loja.
             </p>
           </div>
 
@@ -806,6 +833,33 @@ const TrendingProductsPage = () => {
             </div>
           </div>
 
+
+
+          {weeklyTrends.length > 0 ? (
+            <section className="border-b border-black/[0.06] bg-[#FAFBFD] px-7 py-5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 className="text-[15px] font-semibold text-[#111827]">Tendências da semana</h2>
+                  <p className="mt-1 text-[12px] text-[#667085]">Termos mais procurados no Mercado Livre, separados do ranking de vendas</p>
+                </div>
+                <span className="rounded-full bg-[#EAF0FF] px-3 py-1 text-[11px] font-semibold text-[#2455B8]">Atualização semanal · Mercado Livre</span>
+              </div>
+              <div className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                {weeklyTrends.slice(0, 12).map((trend, index) => (
+                  <a key={`${trend.keyword}-${trend.category}-${index}`} href={trend.source_url ?? "#"} target="_blank" rel="noreferrer"
+                    className="flex min-w-0 items-center justify-between gap-3 rounded-[10px] border border-black/[0.06] bg-white px-3 py-2.5 transition hover:border-[#2563EB]/30">
+                    <span className="min-w-0">
+                      <span className="block truncate text-[12px] font-semibold text-[#202633]">{trend.keyword}</span>
+                      <span className="mt-0.5 block truncate text-[10px] text-[#8A93A3]">{trend.category ?? "Brasil"}</span>
+                    </span>
+                    <span className="shrink-0 text-[10px] font-semibold text-[#2563EB]">
+                      {trend.trend_group === "fastest_growing" ? "Em crescimento" : trend.trend_group === "most_wanted" ? "Mais buscado" : "Popular"}
+                    </span>
+                  </a>
+                ))}
+              </div>
+            </section>
+          ) : null}
 
           <div className="flex min-h-[56px] flex-col gap-2 border-b border-black/[0.06] px-7 py-2.5 lg:flex-row lg:items-center lg:justify-between">
             <form
@@ -1236,7 +1290,7 @@ const TrendingProductsPage = () => {
                       <span className="inline-flex items-center justify-center gap-1">Preço <ChevronDown size={13} strokeWidth={1.8} /></span>
                     </th>
                     <th className="px-3 py-3 text-center">
-                      <span className="inline-flex items-center justify-center gap-1">Vendas mensais <ChevronDown size={13} strokeWidth={1.8} /></span>
+                      <span className="inline-flex items-center justify-center gap-1">Posição no ranking <ChevronDown size={13} strokeWidth={1.8} /></span>
                     </th>
                     <th className="px-3 py-3 text-center">
                       <span className="inline-flex items-center justify-center gap-1">Fornecedor <Info size={13} strokeWidth={1.8} className="text-[#B5BDCB]" /></span>
@@ -1252,8 +1306,9 @@ const TrendingProductsPage = () => {
                     const veloSales = Number(product.velo_units_sold ?? 0);
                     const veloOrders = Number(product.velo_orders_count ?? 0);
                     const veloStores = Number(product.velo_publications_count ?? 0);
-                    const marketSales = Number(product.external_sales ?? 0);
-                    const demand = veloSales > 0 ? veloSales : Number(product.orders_count ?? marketSales ?? 0);
+                    const marketSales = 0;
+                    const demand = 0;
+                    const rankPosition = Number(product.rank_position ?? 0);
                     const rating = Number(product.rating ?? 0);
                     // Mesma nota e contagem exibidas no card do catálogo (ver catalogFilters).
                     const displayRating = displayRatingFor(product.id);
@@ -1272,7 +1327,7 @@ const TrendingProductsPage = () => {
                     const verdict = getDropshippingVerdict(marginPercent, demand, rating, stock);
                     const isExpanded = expandedProductId === product.id;
                     const signalRows = [
-                      { label: "Demanda", value: Number(product.demand_score ?? demand), hint: `${formatNumber(demand)} vendas` },
+                      { label: "Posição no ranking", value: rankPosition > 0 ? 21 - rankPosition : 0, hint: rankPosition > 0 ? `#${rankPosition} no Mercado Livre` : "Sem posição" },
                       { label: "Margem", value: Number(product.margin_score ?? marginPercent), hint: formatPercent(marginPercent) },
                       { label: "Facilidade", value: Number(product.ease_score ?? 0), hint: "Operação" },
                       { label: "Viral", value: Number(product.viral_score ?? 0), hint: "Criativo" },
@@ -1330,18 +1385,8 @@ const TrendingProductsPage = () => {
                             <p className="whitespace-nowrap text-[14px] font-semibold text-[#111827]">{formatBRL(price)}</p>
                           </td>
                           <td className="px-3 py-4 text-center align-middle">
-                            <p className="whitespace-nowrap text-[14px] font-semibold text-[#2B2F3A]">{formatBRL(monthlyRevenue)}</p>
-                            <SalesVolumeBar value={monthlyRevenue} max={maiorFaturamentoDaPagina} />
-                            {veloSales > 0 ? (
-                              <p className="mt-1 whitespace-nowrap text-[12px] font-semibold text-[#111827]">
-                                {formatNumber(veloSales)} vendas na Velo
-                                <span className="ml-1 font-medium text-[#7E8798]">({formatNumber(veloOrders)} pedidos)</span>
-                              </p>
-                            ) : (
-                              <p className="mt-1 whitespace-nowrap text-[12px] font-medium text-[#7E8798]">
-                                ~{formatNumber(marketSales)} vendas no Mercado Livre
-                              </p>
-                            )}
+                            <p className="whitespace-nowrap text-[17px] font-bold text-[#2563EB]">{rankPosition > 0 ? `#${rankPosition}` : "—"}</p>
+                            <p className="mt-1 whitespace-nowrap text-[11px] font-medium text-[#7E8798]">Mais vendidos · ML</p>
                           </td>
                           <td className="px-3 py-4 align-middle">
                             <div className="mx-auto flex w-full max-w-[245px] min-w-0 items-center justify-start gap-3">
