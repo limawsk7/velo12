@@ -199,34 +199,6 @@ const ProductSparkline = ({ seed }: { seed: string }) => {
   );
 };
 
-/*
-  Barra de volume da tabela desbloqueada.
-
-  Deliberadamente NÃO é o `ProductSparkline`: aquela linha é gerada por semente
-  pseudo-aleatória (ver comentário acima) e sempre termina subindo — no card
-  borrado passa como textura, mas ao lado de preço e vendas reais viraria um
-  gráfico de tendência inventado para todo produto. Não existe série histórica
-  no `get_trending_products` para desenhar a linha de verdade.
-
-  Esta barra usa o dado real que existe: faturamento mensal do produto medido
-  contra o maior da página.
-*/
-const SalesVolumeBar = ({ value, max }: { value: number; max: number }) => {
-  if (!Number.isFinite(value) || value <= 0 || max <= 0) return null;
-
-  const percent = Math.max(4, Math.min(100, (value / max) * 100));
-
-  return (
-    <div
-      className="mx-auto mt-2 h-1.5 w-[92px] overflow-hidden rounded-full bg-[#E8EDF7]"
-      role="img"
-      aria-label={`Faturamento mensal equivalente a ${Math.round(percent)}% do maior desta página`}
-    >
-      <div className="h-full rounded-full bg-[#2563EB]" style={{ width: `${percent}%` }} />
-    </div>
-  );
-};
-
 const formatDateTime = (value: string | null | undefined) => {
   if (!value) return "Sem data";
 
