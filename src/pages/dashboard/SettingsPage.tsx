@@ -959,7 +959,12 @@ const PlanTab = () => {
   const paidPlans = PLAN_DATA.filter((p) => p.id === "base" || p.id === "pro" || p.id === "business");
 
   const openUpgrade = (planId: string) => {
-    upgradeModal.open({ defaultPlan: planId === "business" ? "business" : planId === "base" ? "base" : "pro" });
+    if (sandboxPlansEnabled) {
+      upgradeModal.open({ defaultPlan: planId === "business" ? "business" : planId === "base" ? "base" : "pro" });
+      return;
+    }
+
+    window.location.assign("https://landing-velo-production.up.railway.app/");
   };
 
   return (
