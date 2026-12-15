@@ -1211,8 +1211,9 @@ const CatalogoPage = () => {
           const { data, error: fetchError } = await withFreshSupabaseSession(() =>
             applyCommonFilters(supabase.from("catalog_products").select("*"))
               .eq("source", "c7drop")
-              .order("orders_count", { ascending: false, nullsFirst: false })
+              .order("scraped_at", { ascending: false, nullsFirst: false })
               .order("created_at", { ascending: false })
+              .order("orders_count", { ascending: false, nullsFirst: false })
               .order("id", { ascending: false })
               .limit(1200),
           );
@@ -1230,8 +1231,9 @@ const CatalogoPage = () => {
         const { data, count, error: fetchError } = await withFreshSupabaseSession(() =>
           applyCommonFilters(supabase.from("catalog_products").select("*", { count: "exact" }))
             .eq("source", "c7drop")
-            .order("orders_count", { ascending: false, nullsFirst: false })
+            .order("scraped_at", { ascending: false, nullsFirst: false })
             .order("created_at", { ascending: false })
+            .order("orders_count", { ascending: false, nullsFirst: false })
             .order("id", { ascending: false })
             .range(start, end),
         );
@@ -1277,6 +1279,8 @@ const CatalogoPage = () => {
             .eq("is_active", true)
             .eq("is_blocked", false)
             .gt("stock_quantity", 0)
+            .order("scraped_at", { ascending: false, nullsFirst: false })
+            .order("created_at", { ascending: false })
             .limit(40),
         );
 
@@ -1303,7 +1307,8 @@ const CatalogoPage = () => {
       let inserted = 0;
       let updated = 0;
       let processed = 0;
-      for (let start = 1; start <= 60; start += 5) {
+      let finished = false;
+      for (let start = 1; start <= 60 && !finished; start += 5) {
         const end = Math.min(start + 4, 60);
         const response = await fetch(`${supabaseUrl}/functions/v1/scrape-c7drop?start=${start}&end=${end}`, {
           method: "GET",
@@ -1319,8 +1324,14 @@ const CatalogoPage = () => {
         inserted += Number(result.inserted ?? 0);
         updated += Number(result.updated ?? 0);
         processed += Number(result.processed ?? 0);
+
+        // A API da C7 Drop nem sempre informa totalPages. Se não trouxe
+        // nenhum produto da listagem, chegamos ao fim e não precisamos
+        // continuar chamando páginas vazias até o limite de 60.
         const supplierPages = Number(result.supplier_total_pages ?? 0);
-        if (supplierPages > 0 && end >= supplierPages) break;
+        if ((supplierPages > 0 && end >= supplierPages) || Number(result.total_scraped ?? 0) === 0) {
+          finished = true;
+        }
       }
 
       setCurrentPage(1);
