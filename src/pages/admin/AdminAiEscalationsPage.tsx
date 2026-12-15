@@ -26,8 +26,8 @@ export default function AdminAiEscalationsPage() {
   const [loading, setLoading] = useState(true);
   const [enviando, setEnviando] = useState(false);
 
-  const carregar = async () => {
-    setLoading(true);
+  const carregar = async (silencioso = false) => {
+    if (!silencioso) setLoading(true);
     let q = supabase.from("support_escalations").select("*").order("updated_at", { ascending: false }).limit(200);
     q = filtro === "abertos" ? q.neq("status", "resolvido") : q.eq("status", "resolvido");
     const { data } = await q;
@@ -48,7 +48,12 @@ export default function AdminAiEscalationsPage() {
     setMsgs((data ?? []) as Msg[]);
   };
 
-  useEffect(() => { void carregar(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [filtro]);
+  useEffect(() => {
+    void carregar();
+    const timer = window.setInterval(() => void carregar(true), 10000);
+    return () => window.clearInterval(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [filtro]);
 
   const agir = async (status?: string) => {
     if (!sel) return;
