@@ -50,6 +50,7 @@ const ML_CATEGORIES: Record<string, string> = {
 
 const ALI_KEYWORDS: Record<string, string> = {
   "Eletrônicos": "electronics",
+  "Games": "video games",
   "Automotivo": "car accessories",
   "Bebê": "baby",
   "Beleza": "beauty",
@@ -355,6 +356,37 @@ Deno.serve(async (req) => {
   console.log("[sync-trending] ML seller token: ok");
 
   const todayIso = new Date().toISOString().slice(0, 10);
+
+  // Tendências oficiais da última semana: 10 em crescimento, 20 mais buscadas,
+  // 20 mais populares. São termos de busca, não vendas de produtos.
+  for (const [catLabel, mlCatId] of Object.entries(ML_CATEGORIES)) {
+    try {
+      const trendResponse = await fetch(`https://api.mercadolibre.com/trends/MLB/${mlCatId}`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!trendResponse.ok) {
+        summary.errors.push({ category: catLabel, stage: "weekly_trends_unavailable", status: trendResponse.status });
+        continue;
+      }
+      const terms = await trendResponse.json();
+      const rows = (Array.isArray(terms) ? terms : []).map((term: any, index: number) => ({
+        keyword: String(term.keyword ?? "").trim(),
+        category: catLabel,
+        category_id: mlCatId,
+        trend_group: index < 10 ? "fastest_growing" : index < 30 ? "most_wanted" : "most_popular",
+        source_url: term.url ?? null,
+        collected_at: new Date().toISOString(),
+      })).filter((term: any) => term.keyword);
+      if (rows.length) {
+        const { error: trendError } = await supabase.from("trending_search_trends")
+          .upsert(rows, { onConflict: "keyword,category_id,trend_group" });
+        if (trendError) summary.errors.push({ category: catLabel, stage: "save_weekly_trends", error: trendError.message });
+      }
+      summary.weekly_trends = (summary.weekly_trends ?? 0) + rows.length;
+    } catch (trendError) {
+      summary.errors.push({ category: catLabel, stage: "weekly_trends", error: String(trendError) });
+    }
+  }
 
   for (const [catLabel, mlCatId] of Object.entries(ML_CATEGORIES)) {
     try {
