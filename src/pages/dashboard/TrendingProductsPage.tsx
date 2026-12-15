@@ -452,7 +452,7 @@ const TrendingProductsPage = () => {
     };
     loadWeeklyTrends();
     return () => { active = false; };
-  }, [products.length]);
+  }, [products[0]?.scraped_at]);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [presetsOpen, setPresetsOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
