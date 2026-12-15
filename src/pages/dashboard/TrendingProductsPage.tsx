@@ -493,17 +493,6 @@ const TrendingProductsPage = () => {
     vendas da tabela: cada produto aparece em proporção ao líder da página.
     Vem de dado real (preço × vendas), não de série gerada.
   */
-  const maiorFaturamentoDaPagina = useMemo(
-    () =>
-      visibleProducts.reduce((maior, product) => {
-        const preco = Number(product.suggested_price ?? product.original_price ?? product.cost_price ?? 0);
-        const vendas = Number(product.velo_units_sold ?? 0) > 0
-          ? Number(product.velo_units_sold ?? 0)
-          : Number(product.orders_count ?? product.external_sales ?? 0);
-        return Math.max(maior, preco * vendas);
-      }, 0),
-    [visibleProducts],
-  );
   const totalCount = products[0]?.total_count ?? products.length;
   const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE));
   const displayedCount = loading ? PAGE_SIZE : visibleProducts.length;
@@ -1306,7 +1295,6 @@ const TrendingProductsPage = () => {
                     const veloSales = Number(product.velo_units_sold ?? 0);
                     const veloOrders = Number(product.velo_orders_count ?? 0);
                     const veloStores = Number(product.velo_publications_count ?? 0);
-                    const marketSales = 0;
                     const demand = 0;
                     const rankPosition = Number(product.rank_position ?? 0);
                     const rating = Number(product.rating ?? 0);
@@ -1319,7 +1307,6 @@ const TrendingProductsPage = () => {
                     const hasCost = cost > 0;
                     const profit = price - cost;
                     const marginPercent = getMarginPercent(product);
-                    const monthlyRevenue = price * demand;
                     const imageCount = getImageCount(product);
                     const supplierLabel = product.brand || product.category || "Fornecedor Velo";
                     const supplierMeta = product.brand && product.category ? product.category : "Produtos selecionados";
