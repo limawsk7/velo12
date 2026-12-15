@@ -522,7 +522,7 @@ Deno.serve(async (req) => {
       const slice = rows.slice(i, i + BATCH);
       const { error } = await supabase
         .from("catalog_products")
-        .upsert(slice, { onConflict: "source,external_id" });
+        .upsert(slice, { onConflict: "external_id" });
       if (error) {
         console.error(`[scrape-c7drop] Erro upsert lote ${i}:`, error.message);
         throw error;
