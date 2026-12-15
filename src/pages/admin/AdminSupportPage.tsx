@@ -1439,7 +1439,7 @@ const CustomerContextPanel = ({
           <ContextRow icon={CreditCard} label="Plano atual" value={formatPlan(data.plan)} />
           <ContextRow icon={CheckCircle2} label="Status" value={formatSubscriptionStatus(data.subscription_status)} />
           <ContextRow icon={Clock3} label="Assinante há" value={elapsedTime(data.subscription_started_at)} />
-          <ContextRow icon={CreditCard} label="Método de pagamento" value={formatPaymentMethod(data.payment_method)} />
+          <ContextRow icon={CreditCard} label="Provedor de pagamento" value={formatPaymentMethod(data.payment_method)} />
         </ContextCard>
 
         <ContextCard title="Conta do Mercado Livre">
