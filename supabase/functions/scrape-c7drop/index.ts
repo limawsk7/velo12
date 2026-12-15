@@ -8,7 +8,8 @@ const cors = {
 const BASE = "https://www.c7drop.com.br";
 const headers = { "User-Agent": "Mozilla/5.0 (compatible; ForneceCloud/1.0)", Accept: "application/json" };
 const num = (value: unknown): number | null => {
-  const parsed = Number(String(value ?? "").replace(",", "."));
+  if (value === null || value === undefined || String(value).trim() === "") return null;
+  const parsed = Number(String(value).replace(",", "."));
   return Number.isFinite(parsed) ? parsed : null;
 };
 const cleanText = (value: unknown): string =>
