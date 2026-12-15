@@ -917,37 +917,24 @@ Deno.serve(async (req) => {
 
     // === COOLDOWN ANTI-ABUSO (pós-reembolso) ===
     await clearRefundCooldownAfterRepurchase(supabase, user_id)
-    const { data: profileCd } = await supabase
+    const { data: profileCd, error: profilePlanError } = await supabase
       .from('profiles')
       .select('refund_cooldown_until, plano')
       .eq('user_id', user_id)
       .maybeSingle()
+    if (profilePlanError) {
+      console.error('[ml-publish] não foi possível confirmar o plano no Fornece Admin:', profilePlanError)
+      return json({ error: 'Não foi possível confirmar seu plano agora. Tente novamente em instantes.' }, 503)
+    }
     if (profileCd?.refund_cooldown_until && new Date(profileCd.refund_cooldown_until) > new Date()) {
       const until = new Date(profileCd.refund_cooldown_until).toLocaleDateString('pt-BR')
       return json({ error: `Você solicitou um reembolso recentemente. Novas publicações estarão liberadas a partir de ${until}.` }, 403)
     }
 
     // === PLAN LIMITS ===
-    // Um usuário pode ter várias assinaturas ativas ao mesmo tempo (upgrade,
-    // cobrança recriada, migração). Pegar só a mais recente rebaixava quem
-    // tinha Pro ativo mas uma linha Base criada depois. Vale sempre o MAIOR
-    // plano ativo.
-    const { data: activeSubs } = await supabase
-      .from('subscriptions')
-      .select('plan, status')
-      .eq('user_id', user_id)
-      .in('status', ['active', 'paid', 'approved', 'trialing'])
-
-    const PLAN_RANK: Record<string, number> = { gratis: 0, base: 1, go: 1, plus: 2, pro: 2, business: 3 }
-    const bestSubPlan = (activeSubs ?? [])
-      .map((s) => normalizePlanName(s.plan))
-      .sort((a, b) => (PLAN_RANK[b] ?? 0) - (PLAN_RANK[a] ?? 0))[0]
-
-    const profilePlan = normalizePlanName(profileCd?.plano)
-    const userPlan =
-      (PLAN_RANK[profilePlan] ?? 0) > (PLAN_RANK[bestSubPlan ?? 'gratis'] ?? 0)
-        ? profilePlan
-        : (bestSubPlan ?? profilePlan)
+    // O Fornece Admin é a fonte oficial do plano. Não considerar assinaturas
+    // antigas, pendentes ou superiores: vale exatamente profiles.plano.
+    const userPlan = normalizePlanName(profileCd?.plano)
     const productLimit = PRODUCT_LIMITS[userPlan]
 
     // Modo teste (só validação, nada é publicado) liberado para admins.
@@ -972,14 +959,11 @@ Deno.serve(async (req) => {
         .eq('user_id', user_id)
         .in('status', ['active', 'published'])
 
-      let publishedProducts = activePublicationsQuery.count ?? 0
       if (activePublicationsQuery.error) {
-        const fallbackPublicationsQuery = await supabase
-          .from('user_publications')
-          .select('id', { count: 'exact', head: true })
-          .eq('user_id', user_id)
-        publishedProducts = fallbackPublicationsQuery.count ?? 0
+        console.error('[ml-publish] falha ao contar anúncios ativos:', activePublicationsQuery.error)
+        return json({ error: 'Não foi possível verificar seu limite de anúncios ativos. Tente novamente em instantes.' }, 503)
       }
+      const publishedProducts = activePublicationsQuery.count ?? 0
 
       if (publishedProducts >= productLimit) {
         return json({ error: `Você atingiu o limite de ${productLimit} anúncios ativos do seu plano. Faça upgrade para publicar mais.` }, 403)
@@ -995,7 +979,11 @@ Deno.serve(async (req) => {
         .eq('user_id', user_id)
         .gte('created_at', startOfMonthISO())
 
-      if (!monthlyQuery.error && (monthlyQuery.count ?? 0) >= monthlyLimit) {
+      if (monthlyQuery.error) {
+        console.error('[ml-publish] falha ao contar publicações do mês:', monthlyQuery.error)
+        return json({ error: 'Não foi possível verificar seu limite mensal de publicações. Tente novamente em instantes.' }, 503)
+      }
+      if ((monthlyQuery.count ?? 0) >= monthlyLimit) {
         return json({
           error: `Você já publicou ${monthlyLimit} anúncios no Mercado Livre neste mês (limite do plano ${userPlan}). Faça upgrade para continuar publicando.`,
         }, 403)
