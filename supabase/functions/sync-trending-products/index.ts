@@ -358,10 +358,11 @@ Deno.serve(async (req) => {
           const rangeMax = prod.buy_box_winner_price_range?.max;
           const winnerCurrency = winner?.currency_id ?? rangeMin?.currency_id ?? rangeMax?.currency_id;
           const winnerPrice = Number(winner?.price ?? rangeMin?.price ?? rangeMax?.price ?? 0);
-          const sellPriceBrl = winnerCurrency === "BRL" && Number.isFinite(winnerPrice) ? +winnerPrice.toFixed(2) : 0;
-          if (sellPriceBrl <= 0) {
-            summary.errors.push({ ml_product_id: hi.id, stage: "no_public_buy_box_price" });
-            continue;
+          const sellPriceBrl = winnerCurrency === "BRL" && Number.isFinite(winnerPrice) && winnerPrice > 0
+            ? +winnerPrice.toFixed(2)
+            : null;
+          if (sellPriceBrl === null) {
+            summary.errors.push({ ml_product_id: hi.id, stage: "price_not_public_but_product_kept" });
           }
 
           const permalink = `https://www.mercadolivre.com.br/p/${hi.id}`;
@@ -394,7 +395,7 @@ Deno.serve(async (req) => {
           const costPriceBrl = costBrlRaw !== null
             ? +(costBrlRaw * (1 + IMPORT_COST_BUFFER_PERCENT / 100)).toFixed(2)
             : null;
-          const marginPercent = costPriceBrl !== null && sellPriceBrl > 0
+          const marginPercent = costPriceBrl !== null && sellPriceBrl !== null && sellPriceBrl > 0
             ? +(((sellPriceBrl - costPriceBrl) / sellPriceBrl) * 100).toFixed(2)
             : null;
           const markup = costPriceBrl !== null && costPriceBrl > 0
