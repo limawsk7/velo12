@@ -106,7 +106,7 @@ const SettingsPage = () => {
       <aside className="shrink-0 border-b border-[#E5E7EB] bg-[#F6F7F9] px-4 py-4 dark:border-white/10 dark:bg-[#17171A] md:w-60 md:overflow-y-auto md:border-b-0 md:border-r md:px-4 md:py-6 lg:w-72">
         <div className="flex items-center justify-between gap-2 md:block">
           <div className="mb-6 hidden items-center gap-2 px-3 text-lg font-semibold md:flex">
-            <img src="/logo.png" alt="" className="size-7 object-contain" />
+            <img src="/fornece-cloud.svg" alt="Fornece Cloud" className="size-7 object-contain" />
             Fornece Cloud
           </div>
           <Link
