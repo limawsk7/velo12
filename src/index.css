@@ -1784,3 +1784,13 @@ html, body, #root { background: #090B10 !important; color: #F3F4F6; }
 .dashboard-inter [data-velo-catalog-detail] img {
   background-color: #FFFFFF;
 }
+
+
+/* Ficha do catálogo: manter branco somente nas molduras das fotos.
+   Os painéis de informação ficam transparentes, sem cartões azulados. */
+.dashboard-inter [data-velo-catalog-detail] [class~="bg-white"] {
+  background-color: #FFFFFF !important;
+}
+.dashboard-inter [data-velo-catalog-detail] aside {
+  background: transparent !important;
+}
