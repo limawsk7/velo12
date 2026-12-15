@@ -34,17 +34,18 @@ const SIM_THRESHOLD_ALTO = 0.20;
 // Mapeamento categoria (label frontend) -> ML category id.
 const ML_CATEGORIES: Record<string, string> = {
   "Eletrônicos": "MLB1000",
+  "Games": "MLB1144",
   "Automotivo": "MLB1743",
   "Bebê": "MLB1384",
   "Beleza": "MLB1246",
-  "Livros": "MLB3025",
-  "Colecionáveis": "MLB1798",
+  "Livros": "MLB1196",
+  "Colecionáveis": "MLB1367",
   "Informática": "MLB1648",
   "Moda": "MLB1430",
   "Alimentos": "MLB1403",
   "Casa": "MLB1574",
-  "Saúde": "MLB1246",
-  "Ferramentas": "MLB1500",
+  "Saúde": "MLB264586",
+  "Ferramentas": "MLB263532",
 };
 
 const ALI_KEYWORDS: Record<string, string> = {
@@ -101,7 +102,7 @@ async function getMlSellerToken(supabase: any): Promise<string | null> {
   return tok;
 }
 
-type HighlightEntry = { id: string; position: number; type: string };
+type HighlightEntry = { id: string; position: number; type: "PRODUCT" | "ITEM" | "USER_PRODUCT" };
 
 async function fetchHighlights(categoryId: string, token: string): Promise<HighlightEntry[]> {
   const res = await fetch(
@@ -114,7 +115,7 @@ async function fetchHighlights(categoryId: string, token: string): Promise<Highl
   }
   const data = await res.json();
   const arr = (data?.content ?? []) as HighlightEntry[];
-  return arr.filter((x) => x.type === "PRODUCT").slice(0, TOP_N_PER_CATEGORY);
+  return arr.filter((x) => ["PRODUCT", "ITEM", "USER_PRODUCT"].includes(x.type)).slice(0, TOP_N_PER_CATEGORY);
 }
 
 type MlProduct = {
@@ -124,6 +125,10 @@ type MlProduct = {
   attributes?: Array<{ id?: string; value_name?: string }>;
   domain_id?: string;
   sold_quantity?: number;
+  available_quantity?: number;
+  price?: number;
+  currency_id?: string;
+  permalink?: string;
   buy_box_winner?: { price?: number; currency_id?: string; sold_quantity?: number } | null;
   buy_box_winner_price_range?: { min?: { price?: number; currency_id?: string }; max?: { price?: number; currency_id?: string } } | null;
 };
@@ -175,6 +180,25 @@ function median(nums: number[]): number {
   const n = s.length;
   if (n === 0) return 0;
   return n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2;
+}
+
+async function fetchItem(itemId: string, token: string): Promise<MlProduct | null> {
+  const res = await fetch(`https://api.mercadolibre.com/items/${itemId}`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (!res.ok) {
+    console.error(`[sync-trending] item ${itemId} status:`, res.status);
+    return null;
+  }
+  const item = await res.json();
+  if (!item?.title) return null;
+  return {
+    id: item.id, name: item.title,
+    pictures: (item.pictures ?? []).map((picture: any) => ({ url: picture.secure_url ?? picture.url })),
+    attributes: item.attributes ?? [], sold_quantity: Number(item.sold_quantity ?? 0),
+    available_quantity: Number(item.available_quantity ?? 0), price: Number(item.price ?? 0),
+    currency_id: item.currency_id, permalink: item.permalink,
+  };
 }
 
 function extractBrand(p: MlProduct): string | null {
@@ -345,7 +369,7 @@ Deno.serve(async (req) => {
 
       for (const hi of highlights) {
         try {
-          const prod = await fetchProduct(hi.id, token);
+          const prod = hi.type === "PRODUCT" ? await fetchProduct(hi.id, token) : await fetchItem(hi.id, token);
           if (!prod || !prod.name) {
             summary.errors.push({ ml_product_id: hi.id, stage: "product_details_unavailable" });
             continue;
@@ -356,8 +380,8 @@ Deno.serve(async (req) => {
           const winner = prod.buy_box_winner;
           const rangeMin = prod.buy_box_winner_price_range?.min;
           const rangeMax = prod.buy_box_winner_price_range?.max;
-          const winnerCurrency = winner?.currency_id ?? rangeMin?.currency_id ?? rangeMax?.currency_id;
-          const winnerPrice = Number(winner?.price ?? rangeMin?.price ?? rangeMax?.price ?? 0);
+          const winnerCurrency = winner?.currency_id ?? rangeMin?.currency_id ?? rangeMax?.currency_id ?? prod.currency_id;
+          const winnerPrice = Number(winner?.price ?? rangeMin?.price ?? rangeMax?.price ?? prod.price ?? 0);
           const sellPriceBrl = winnerCurrency === "BRL" && Number.isFinite(winnerPrice) && winnerPrice > 0
             ? +winnerPrice.toFixed(2)
             : null;
@@ -365,12 +389,12 @@ Deno.serve(async (req) => {
             summary.errors.push({ ml_product_id: hi.id, stage: "price_not_public_but_product_kept" });
           }
 
-          const permalink = `https://www.mercadolivre.com.br/p/${hi.id}`;
+          const permalink = prod.permalink ?? `https://www.mercadolivre.com.br/p/${hi.id}`;
           const images = extractImages(prod);
           const brand = extractBrand(prod);
           const actualSold = Number(winner?.sold_quantity ?? prod.sold_quantity ?? 0);
-          const soldTotal = actualSold > 0 ? Math.round(actualSold) : estimateMonthlyFromRank(hi.position);
-          const soldMonthEstimate = estimateMonthlyFromRank(hi.position);
+          const soldTotal = actualSold > 0 ? Math.round(actualSold) : 0;
+          const soldMonthEstimate = 0;
 
           let match = pickBestAliMatch(prod.name, aliCandidates);
 
@@ -421,6 +445,10 @@ Deno.serve(async (req) => {
               markup,
               sold_quantity_total: soldTotal,
               sold_quantity_month_estimate: soldMonthEstimate,
+              stock_quantity: typeof prod.available_quantity === "number" ? prod.available_quantity : null,
+              rank_position: hi.position,
+              ranking_category_id: mlCatId,
+              ranking_type: "BEST_SELLER",
               rating: null,
               match_confidence: confidence,
               updated_at: new Date().toISOString(),
@@ -438,7 +466,7 @@ Deno.serve(async (req) => {
             trending_product_id: upserted.id,
             snapshot_date: todayIso,
             sell_price_brl: sellPriceBrl,
-            sold_quantity_total: soldMonthEstimate,
+            sold_quantity_total: soldTotal,
             margin_percent: marginPercent,
           }, { onConflict: "trending_product_id,snapshot_date" });
 
