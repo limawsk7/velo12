@@ -80,7 +80,12 @@ Deno.serve(async (req: Request) => {
           const categoryItem = detail.categories?.[0];
           const category = cleanText(categoryItem?.category?.name ?? categoryItem?.name ?? item.categories?.[0]?.name ?? "Outros");
           const slug = String(detail.slug ?? item.slug);
-          const description = String(detail.shortDescription ?? detail.description ?? "");
+          // Prioriza a descrição completa cadastrada na C7 Drop.
+          // shortDescription é apenas um resumo e costuma omitir marca,
+          // linha, modelo e a ficha técnica do produto.
+          const description = String(detail.description ?? detail.shortDescription ?? "");
+          const brandValue = detail.brand?.name ?? detail.brand ?? null;
+          const brand = typeof brandValue === "string" ? cleanText(brandValue) : null;
           const compareAt = num(detail.compareAtPrice ?? item.compareAtPrice);
           const rating = num(detail.avgRating);
           const reviewCount = num(detail.reviewCount);
@@ -100,7 +105,7 @@ Deno.serve(async (req: Request) => {
             variants,
             is_active: detail.active !== false,
             is_blocked: images.length < 3,
-            brand: detail.brand?.name ?? null,
+            brand: brand || null,
             weight: num(detail.weight),
             original_price: compareAt !== null && compareAt > cost ? compareAt : null,
             rating,
