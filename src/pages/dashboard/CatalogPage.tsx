@@ -20,7 +20,7 @@ import ImportProductModal, { type CatalogProduct } from "@/components/dashboard/
 import PlatformIntegrationModal from "@/components/dashboard/PlatformIntegrationModal";
 import SupplierCompareModal from "@/components/dashboard/SupplierCompareModal";
 import { usePlanLimits } from "@/hooks/usePlanLimits";
-import { supabaseUrl } from "@/integrations/supabase/client";
+import { supabase, supabaseUrl } from "@/integrations/supabase/client";
 import { createTimeoutSignal } from "@/lib/requestTimeout";
 
 const CATEGORIES = [
@@ -243,10 +243,47 @@ const CatalogPage = () => {
     },
   });
 
-  // Sincronização manual desativada — catálogo agora vem do cron C7Drop.
+  // Atualiza o catálogo C7 Drop em blocos para respeitar o limite de execução.
+  // A função só sincroniza catalog_products; não publica nem altera anúncios do ML.
   const syncMutation = useMutation({
     mutationFn: async () => {
-      throw new Error("Sincronização manual desativada. O catálogo agora é alimentado pelo cron C7Drop.");
+      const baseUrl = supabaseUrl || `https://${projectId}.supabase.co`;
+      const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+      if (sessionError) throw sessionError;
+      const token = sessionData.session?.access_token;
+      if (!token) throw new Error("Faça login novamente para sincronizar o catálogo.");
+
+      let inserted = 0;
+      let updated = 0;
+      let processed = 0;
+
+      for (let start = 1; start <= 60; start += 5) {
+        const end = Math.min(start + 4, 60);
+        const response = await fetch(`${baseUrl}/functions/v1/scrape-c7drop?start=${start}&end=${end}`, {
+          method: "GET",
+          headers: {
+            apikey: anonKey,
+            Authorization: `Bearer ${token}`,
+          },
+        });
+        const result = await response.json().catch(() => null);
+        if (!response.ok || !result?.ok) {
+          throw new Error(result?.error || `Falha ao sincronizar as páginas ${start}–${end}`);
+        }
+
+        inserted += Number(result.inserted ?? 0);
+        updated += Number(result.updated ?? 0);
+        processed += Number(result.processed ?? 0);
+        const supplierPages = Number(result.supplier_total_pages ?? 0);
+        if (supplierPages > 0 && end >= supplierPages) break;
+      }
+
+      return { inserted, updated, processed };
+    },
+    onSuccess: async (result) => {
+      veloToast.success(`Catálogo atualizado: ${result.inserted} novos e ${result.updated} atualizados.`);
+      setPage(1);
+      await refetch();
     },
     onError: (err: Error) => veloToast.error(err.message),
   });
