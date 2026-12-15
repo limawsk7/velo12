@@ -9,7 +9,6 @@ import PlatformLogo from "@/components/dashboard/PlatformLogo";
 import { usePlan } from "@/hooks/usePlan";
 import { PlanBadgeIcon, useUpgradeModal } from "@/components/PlansUpgradeModal";
 import { PremiumActionButton } from "@/components/PremiumActionButton";
-import { MonthlyRenewalNotice } from "@/components/MonthlyRenewalNotice";
 import SupportTab from "@/components/dashboard/SupportTab";
 import UpgradeLimitModal from "@/components/UpgradeLimitModal";
 import { usePlanLimits } from "@/hooks/usePlanLimits";
