@@ -281,53 +281,6 @@ const PlanSeal = () => {
   );
 };
 
-const SandboxField = ({ accountKey }: { accountKey?: string | null }) => {
-  const [enabled, setEnabled] = useSandboxMode(accountKey);
-  const options = [
-    { label: "Desligada", value: false },
-    { label: "Ligada", value: true },
-  ];
-
-  return (
-    <FieldRow
-      label="Sandbox"
-      desc="Controle reservado para esta conta admin testar assinatura sem pagamento e reembolso fora do prazo."
-      fieldLabel="Modo"
-    >
-      <div className="space-y-2">
-        <div className="grid h-[38px] grid-cols-2 gap-1 rounded-[9px] border border-[#E6E6E6] bg-[#F7F7F7] p-1 shadow-[0_1px_2px_rgba(0,0,0,0.03)] dark:border-white/15 dark:bg-white/5">
-          {options.map((option) => {
-            const active = enabled === option.value;
-            return (
-              <button
-                key={option.label}
-                type="button"
-                aria-pressed={active}
-                onClick={() => setEnabled(option.value)}
-                className={`inline-flex items-center justify-center gap-1.5 rounded-[6px] text-[12.5px] font-medium transition ${
-                  active
-                    ? option.value
-                      ? "bg-[#2563EB] text-white shadow-[0_2px_8px_rgba(37,99,235,0.25)]"
-                      : "bg-white text-[#111113] shadow-[0_1px_3px_rgba(0,0,0,0.08)] dark:bg-white dark:text-black"
-                    : "text-[#8A8A8A] hover:text-[#111113] dark:text-zinc-500 dark:hover:text-white"
-                }`}
-              >
-                {option.value && <FlaskConical size={13} />}
-                {option.label}
-              </button>
-            );
-          })}
-        </div>
-        <p className={`text-[11.5px] leading-[1.4] ${enabled ? "text-[#2563EB]" : "text-[#9A9A9A] dark:text-zinc-500"}`}>
-          {enabled
-            ? "Ligado só para esta conta. O checkout muda para ativação de teste e o reembolso aceita fora dos 7 dias."
-            : "Desligado. Pagamentos e reembolsos seguem as regras normais."}
-        </p>
-      </div>
-    </FieldRow>
-  );
-};
-
 /* ══ Profile ════════════════════════════════════════════ */
 const ProfileTab = () => {
   const { nome, foto, setNome, setFoto } = useProfile();
@@ -534,12 +487,6 @@ const ProfileTab = () => {
 
       <div className={rowDivider} />
 
-      {isAdmin && (
-        <>
-          <SandboxField accountKey={user?.id ?? user?.email ?? null} />
-          <div className={rowDivider} />
-        </>
-      )}
 
       {/* Ações */}
       <div className="mt-6 flex items-center justify-end gap-2.5">
