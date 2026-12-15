@@ -36,7 +36,7 @@ import {
   Bar,
 } from "recharts";
 import { useUpgradeModal } from "@/components/PlansUpgradeModal";
-import { supabase, withFreshSupabaseSession } from "@/integrations/supabase/client";
+import { supabase, supabaseUrl, supabaseAnonKey, withFreshSupabaseSession } from "@/integrations/supabase/client";
 import { veloToast } from "@/components/ui/velo-toast";
 import { proxyImageList } from "@/lib/imageProxy";
 import type { Database, Json } from "@/integrations/supabase/types";
@@ -990,6 +990,8 @@ const CatalogoPage = () => {
   const [collectionToggleLoadingId, setCollectionToggleLoadingId] = useState<string | null>(null);
   const [atlasResults, setAtlasResults] = useState<AtlasResults | null>(null);
   const [tutorialOpen, setTutorialOpen] = useState(false);
+  const [isSyncingC7, setIsSyncingC7] = useState(false);
+  const [catalogRefreshKey, setCatalogRefreshKey] = useState(0);
   // Recebe resultados Atlas vindos de outra página (ex: DashboardHomePage)
   useEffect(() => {
     const incoming = (location.state as { atlasResults?: AtlasResults } | null)?.atlasResults;
@@ -1253,6 +1255,7 @@ const CatalogoPage = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     currentPage,
+    catalogRefreshKey,
     searchQuery,
     activeCategory,
     atlasResults,
@@ -1287,6 +1290,49 @@ const CatalogoPage = () => {
 
     fetchRecommendations();
   }, []);
+
+  const handleSyncC7Drop = async () => {
+    if (isSyncingC7) return;
+    setIsSyncingC7(true);
+    try {
+      const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+      if (sessionError) throw sessionError;
+      const token = sessionData.session?.access_token;
+      if (!token) throw new Error("Sua sessão expirou. Entre novamente para atualizar o catálogo.");
+
+      let inserted = 0;
+      let updated = 0;
+      let processed = 0;
+      for (let start = 1; start <= 60; start += 5) {
+        const end = Math.min(start + 4, 60);
+        const response = await fetch(`${supabaseUrl}/functions/v1/scrape-c7drop?start=${start}&end=${end}`, {
+          method: "GET",
+          headers: {
+            apikey: supabaseAnonKey,
+            Authorization: `Bearer ${token}`,
+          },
+        });
+        const result = await response.json().catch(() => null);
+        if (!response.ok || !result?.ok) {
+          throw new Error(result?.error || `Falha ao sincronizar as páginas ${start} a ${end} da C7 Drop.`);
+        }
+        inserted += Number(result.inserted ?? 0);
+        updated += Number(result.updated ?? 0);
+        processed += Number(result.processed ?? 0);
+        const supplierPages = Number(result.supplier_total_pages ?? 0);
+        if (supplierPages > 0 && end >= supplierPages) break;
+      }
+
+      setCurrentPage(1);
+      setCatalogRefreshKey((value) => value + 1);
+      veloToast.success(`Catálogo atualizado: ${inserted} novos, ${updated} atualizados (${processed} processados).`);
+    } catch (error) {
+      console.error("[CatalogoPage] erro ao sincronizar C7 Drop:", error);
+      veloToast.error(error instanceof Error ? error.message : "Não foi possível atualizar o catálogo.");
+    } finally {
+      setIsSyncingC7(false);
+    }
+  };
 
   const totalPages = Math.max(1, Math.ceil(totalCount / ITEMS_PER_PAGE));
 
@@ -1467,20 +1513,33 @@ const CatalogoPage = () => {
                 >
                   <ArrowLeft size={20} strokeWidth={2.1} aria-hidden="true" />
                 </button>
-                <h1 className="truncate text-[22px] font-semibold tracking-[-0.04em] text-[#101114] sm:text-[24px]">
+                <h1 className="truncate text-[22px] font-semibold tracking-[-0.04em] text-[#101114] dark:text-white sm:text-[24px]">
                   Catálogo Velo
                 </h1>
               </div>
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setTutorialOpen(true)}
-                aria-label="Ver tutorial do catálogo"
-                className="hidden sm:inline-flex gap-2 border-black/[0.09] bg-white/95 font-semibold text-[#101114] shadow-[0_3px_8px_rgba(15,23,42,0.07)] hover:bg-white"
-              >
-                <PlayCircle aria-hidden="true" size={17} />
-                Ver tutorial
-              </Button>
+              <div className="flex shrink-0 items-center gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={handleSyncC7Drop}
+                  disabled={isSyncingC7}
+                  aria-label="Atualizar catálogo com produtos da C7 Drop"
+                  className="inline-flex h-9 gap-2 border-[#2563EB]/25 bg-[#2563EB] px-3 font-semibold text-white shadow-[0_3px_8px_rgba(37,99,235,0.18)] hover:bg-[#1D4ED8] disabled:cursor-wait disabled:opacity-70"
+                >
+                  <RefreshCw aria-hidden="true" size={15} className={isSyncingC7 ? "animate-spin" : ""} />
+                  <span>{isSyncingC7 ? "Atualizando..." : "Atualizar catálogo"}</span>
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setTutorialOpen(true)}
+                  aria-label="Ver tutorial do catálogo"
+                  className="inline-flex h-9 gap-2 border-black/[0.09] bg-white/95 px-3 font-semibold text-[#101114] shadow-[0_3px_8px_rgba(15,23,42,0.07)] hover:bg-white dark:border-white/15 dark:bg-[#151C28] dark:text-white dark:hover:bg-[#202A38]"
+                >
+                  <PlayCircle aria-hidden="true" size={17} />
+                  Ver tutorial
+                </Button>
+              </div>
             </header>
 
             <div
