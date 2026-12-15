@@ -1736,6 +1736,22 @@ const ConversationPanel = ({
   const fileInputRef = useRef<HTMLInputElement>(null);
   const messageScrollRef = useRef<HTMLDivElement>(null);
 
+  const { data: customerRating, isLoading: loadingRating } = useQuery({
+    queryKey: ["admin-support-ticket-rating", ticket?.id],
+    enabled: !!ticket?.id,
+    queryFn: async () => {
+      const { data, error } = await (supabase as any)
+        .from("support_ticket_ratings")
+        .select("rating, comment, created_at")
+        .eq("ticket_id", ticket!.id)
+        .maybeSingle();
+      if (error) throw error;
+      return data as { rating: number; comment: string | null; created_at: string } | null;
+    },
+    refetchInterval: 15000,
+    retry: false,
+  });
+
   useEffect(() => {
     if (!ticket || loadingMessages) return;
 
@@ -1880,6 +1896,23 @@ const ConversationPanel = ({
                 actionPending={messageActionPending}
               />
             ))}
+            {customerRating && (
+              <div className="mx-auto mt-5 max-w-[640px] rounded-xl border border-[#f0dca8] bg-[#fffbeb] px-4 py-3 shadow-sm">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-[11px] font-semibold text-[#7c5815]">Avaliação do atendimento</p>
+                  <span className="text-[10px] text-[#9a7a3c]">{formatDateTime(customerRating.created_at)}</span>
+                </div>
+                <div className="mt-2 flex items-center gap-1" aria-label={`Avaliação de ${customerRating.rating} de 5 estrelas`}>
+                  {Array.from({ length: 5 }, (_, index) => (
+                    <span key={index} className={index < customerRating.rating ? "text-[#e5a000]" : "text-[#d6d3c8]"}>★</span>
+                  ))}
+                  <span className="ml-1 text-[11px] font-bold text-[#76530e]">{customerRating.rating}/5</span>
+                </div>
+                {customerRating.comment?.trim() ? (
+                  <p className="mt-2 whitespace-pre-wrap text-[12px] leading-5 text-[#594b2c]">{customerRating.comment}</p>
+                ) : null}
+              </div>
+            )}
             <div ref={chatEndRef} />
           </div>
         )}
