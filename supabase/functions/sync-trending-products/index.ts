@@ -147,6 +147,29 @@ async function fetchProduct(productId: string, token: string): Promise<MlProduct
   return product;
 }
 
+async function fetchUserProduct(productId: string, token: string): Promise<MlProduct | null> {
+  const res = await fetch(`https://api.mercadolibre.com/user-products/${productId}`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (!res.ok) {
+    console.error(`[sync-trending] user product ${productId} status:`, res.status);
+    return null;
+  }
+  const product = await res.json();
+  const name = product?.family_name ?? product?.name ?? product?.title;
+  if (!name) return null;
+  return {
+    id: product.id ?? productId,
+    name,
+    pictures: (product.pictures ?? []).map((picture: any) => ({ url: picture.secure_url ?? picture.url ?? picture })),
+    attributes: product.attributes ?? [],
+    available_quantity: typeof product.available_quantity === "number" ? product.available_quantity : undefined,
+    price: Number(product.price ?? 0),
+    currency_id: product.currency_id,
+    permalink: product.permalink,
+  };
+}
+
 async function fetchItem(itemId: string, token: string): Promise<MlProduct | null> {
   const res = await fetch(`https://api.mercadolibre.com/items/${itemId}`, {
     headers: { Authorization: `Bearer ${token}` },
@@ -389,7 +412,7 @@ Deno.serve(async (req) => {
 
       for (const hi of highlights) {
         try {
-          const prod = hi.type === "PRODUCT" ? await fetchProduct(hi.id, token) : await fetchItem(hi.id, token);
+          const prod = hi.type === "PRODUCT" ? await fetchProduct(hi.id, token) : hi.type === "USER_PRODUCT" ? await fetchUserProduct(hi.id, token) : await fetchItem(hi.id, token);
           if (!prod || !prod.name) {
             summary.errors.push({ ml_product_id: hi.id, stage: "product_details_unavailable" });
             continue;
