@@ -23,7 +23,6 @@ import {
   Star,
   Store,
   Tag,
-  ShoppingCart,
   UploadCloud,
   X,
 } from "lucide-react";
