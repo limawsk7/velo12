@@ -663,7 +663,7 @@ const CatalogoProductDetailPage = () => {
               </div>
             </div>
 
-            <aside className="self-start bg-white py-2">
+            <aside className="self-start py-2">
               <div className="flex items-start justify-between gap-4">
                 <div className="min-w-0">
                   <p className="text-[12px] leading-5 text-[#8A8A86]">Novo</p>
