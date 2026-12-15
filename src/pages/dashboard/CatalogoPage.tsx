@@ -1211,8 +1211,8 @@ const CatalogoPage = () => {
           const { data, error: fetchError } = await withFreshSupabaseSession(() =>
             applyCommonFilters(supabase.from("catalog_products").select("*"))
               .eq("source", "c7drop")
-              .order("scraped_at", { ascending: false, nullsFirst: false })
               .order("created_at", { ascending: false })
+              .order("scraped_at", { ascending: false, nullsFirst: false })
               .order("orders_count", { ascending: false, nullsFirst: false })
               .order("id", { ascending: false })
               .limit(1200),
@@ -1231,8 +1231,8 @@ const CatalogoPage = () => {
         const { data, count, error: fetchError } = await withFreshSupabaseSession(() =>
           applyCommonFilters(supabase.from("catalog_products").select("*", { count: "exact" }))
             .eq("source", "c7drop")
-            .order("scraped_at", { ascending: false, nullsFirst: false })
             .order("created_at", { ascending: false })
+            .order("scraped_at", { ascending: false, nullsFirst: false })
             .order("orders_count", { ascending: false, nullsFirst: false })
             .order("id", { ascending: false })
             .range(start, end),
@@ -1279,8 +1279,8 @@ const CatalogoPage = () => {
             .eq("is_active", true)
             .eq("is_blocked", false)
             .gt("stock_quantity", 0)
-            .order("scraped_at", { ascending: false, nullsFirst: false })
             .order("created_at", { ascending: false })
+            .order("scraped_at", { ascending: false, nullsFirst: false })
             .limit(40),
         );
 
