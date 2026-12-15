@@ -89,6 +89,49 @@ const MLLinkButton = ({ href, label }: { href: string; label: string }) => (
   </a>
 );
 
+const enrichOrdersWithC7Catalog = async <T extends {
+  product_title?: string | null;
+  catalog_title?: string | null;
+  supplier_url?: string | null;
+  product_image?: string | null;
+  catalog_images?: string[] | null;
+  catalog_product_id?: string | null;
+}>(rows: T[]): Promise<T[]> => {
+  const missing = rows.filter((row) => !row.supplier_url || (!row.product_image && !(row.catalog_images?.length)));
+  if (!missing.length) return rows;
+  const { data: catalog } = await supabase
+    .from("catalog_products")
+    .select("id,title,product_url,images")
+    .eq("source", "c7drop")
+    .or("title.ilike.%carregador duplo%,title.ilike.%dock carregador%");
+  if (!catalog?.length) return rows;
+  const normalize = (value: string) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  return rows.map((row) => {
+    if (row.supplier_url && (row.product_image || row.catalog_images?.length)) return row;
+    const title = normalize(String(row.catalog_title ?? row.product_title ?? ""));
+    const tokens = ["carregador", "duplo", "ps5", "dobe", "led"].filter((token) => title.includes(token));
+    if (tokens.length < 3) return row;
+    const match = catalog
+      .map((candidate) => {
+        const searchable = normalize(`${candidate.title ?? ""} ${candidate.product_url ?? ""}`);
+        return { candidate, score: tokens.filter((token) => searchable.includes(token)).length };
+      })
+      .sort((a, b) => b.score - a.score)[0];
+    if (!match || match.score < 3) return row;
+    const images = Array.isArray(match.candidate.images)
+      ? match.candidate.images.filter((value): value is string => typeof value === "string" && value.startsWith("http"))
+      : [];
+    return {
+      ...row,
+      catalog_product_id: row.catalog_product_id ?? match.candidate.id,
+      supplier_url: row.supplier_url ?? match.candidate.product_url,
+      catalog_title: row.catalog_title ?? match.candidate.title,
+      catalog_images: row.catalog_images?.length ? row.catalog_images : images,
+      product_image: row.product_image ?? images[0] ?? null,
+    };
+  });
+};
+
 const getOrderCode = (o: MlOrderDetail) => clean(o.ml_order_id ?? o.external_order_id ?? o.id);
 const getProductName = (o: MlOrderDetail) => clean(o.catalog_title ?? o.product_title);
 const getProductImage = (o: MlOrderDetail) => {
@@ -136,7 +179,7 @@ const OrderDetailPage = () => {
     queryFn: async () => {
       const { data, error: qErr } = await supabase.from("ml_orders_view").select("*").eq("user_id", user!.id);
       if (qErr) throw qErr;
-      const rows = (data ?? []) as MlOrderDetail[];
+      const rows = await enrichOrdersWithC7Catalog((data ?? []) as MlOrderDetail[]);
       return rows.find((r) => [r.ml_order_id, r.id, r.external_order_id].some((v) => v === id)) ?? null;
     },
   });
@@ -192,7 +235,7 @@ const OrderDetailPage = () => {
     return (
       <div className="mx-auto flex min-h-[420px] w-full max-w-5xl flex-col items-center justify-center rounded-2xl border border-black/[0.08] bg-white px-6 text-center">
         <Package size={42} strokeWidth={1.5} className="text-[#A3A3A3]" />
-        <h1 className="mt-4 text-[18px] font-semibold text-[#0A0A0A]">Pedido não encontrado</h1>
+        <h1 className="mt-4 text-[18px] font-semibold text-white">Pedido não encontrado</h1>
         <p className="mt-1 text-[13px] text-[#737373]">Este pedido não existe ou não está disponível para sua conta.</p>
         <button
           type="button"
@@ -248,12 +291,12 @@ const OrderDetailPage = () => {
           <button
             type="button"
             onClick={() => navigate("/dashboard/pedidos")}
-            className="flex h-9 w-9 items-center justify-center rounded-full text-[#0A0A0A]"
+            className="flex h-9 w-9 items-center justify-center rounded-full text-white"
             aria-label="Voltar"
           >
             <ArrowLeft size={20} strokeWidth={1.8} />
           </button>
-          <h1 className="flex-1 text-center text-[15px] font-semibold text-[#0A0A0A]">Detalhes</h1>
+          <h1 className="flex-1 text-center text-[15px] font-semibold text-white">Detalhes</h1>
           <div className="h-9 w-9" />
         </div>
 
@@ -261,11 +304,11 @@ const OrderDetailPage = () => {
           <div className="flex items-start justify-between gap-3">
             <div className="flex items-start gap-3">
               <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#F5F5F5]">
-                <Package size={20} strokeWidth={1.6} className="text-[#0A0A0A]" />
+                <Package size={20} strokeWidth={1.6} className="text-white" />
               </div>
               <div>
                 <p className="text-[12px] text-[#737373]">Product ID:</p>
-                <p className="mt-0.5 text-[17px] font-semibold tracking-tight text-[#0A0A0A]">{getOrderCode(order)}</p>
+                <p className="mt-0.5 text-[17px] font-semibold tracking-tight text-white">{getOrderCode(order)}</p>
               </div>
             </div>
             <span className={`rounded-full px-3 py-1.5 text-[12px] font-semibold ${isRefunded ? "bg-[#FEE2E2] text-[#B91C1C]" : "bg-[#E8F1FF] text-[#1D4ED8]"}`}>
@@ -299,7 +342,7 @@ const OrderDetailPage = () => {
             <div className="mt-3 grid grid-cols-3 gap-2">
               {mobileStageLabels.map((label, i) => (
                 <div key={label} className={i === 0 ? "text-left" : i === mobileStageLabels.length - 1 ? "text-right" : "text-center"}>
-                  <p className={`text-[13px] font-semibold ${i <= mobileStage ? "text-[#0A0A0A]" : "text-[#A3A3A3]"}`}>{label}</p>
+                  <p className={`text-[13px] font-semibold ${i <= mobileStage ? "text-white" : "text-[#A3A3A3]"}`}>{label}</p>
                   <p className={`mt-1 text-[11px] ${i <= mobileStage ? "text-[#737373]" : "text-[#A3A3A3]"}`}>
                     {i <= mobileStage ? formatDate(mobileStageDates[i]) : "Pendente"}
                   </p>
@@ -338,14 +381,14 @@ const OrderDetailPage = () => {
             <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wide text-[#737373]">
               <MapPin size={14} strokeWidth={1.8} /> Detalhes da entrega
             </div>
-            <h2 className="mt-2 text-[20px] font-semibold tracking-tight text-[#0A0A0A]">Informações do Cliente</h2>
+            <h2 className="mt-2 text-[20px] font-semibold tracking-tight text-white">Informações do Cliente</h2>
 
             <div className="mt-5 space-y-5">
               <div className="flex items-start gap-3">
                 <UserRound size={18} strokeWidth={1.6} className="mt-0.5 text-[#A3A3A3]" />
                 <div>
                   <p className="text-[11px] font-medium uppercase tracking-wide text-[#A3A3A3]">Nome</p>
-                  <p className="mt-1 text-[15px] font-semibold text-[#0A0A0A]">{clean(order.buyer_name)}</p>
+                  <p className="mt-1 text-[15px] font-semibold text-white">{clean(order.buyer_name)}</p>
                 </div>
               </div>
               <div className="flex items-start gap-3">
@@ -353,7 +396,7 @@ const OrderDetailPage = () => {
                 <div className="min-w-0 flex-1">
                   <p className="text-[11px] font-medium uppercase tracking-wide text-[#A3A3A3]">Telefone</p>
                   <div className="mt-1 flex flex-wrap items-center gap-2">
-                    <p className="text-[15px] font-semibold text-[#0A0A0A]">{clean(order.buyer_phone)}</p>
+                    <p className="text-[15px] font-semibold text-white">{clean(order.buyer_phone)}</p>
                     {isMissing(order.buyer_phone) && mlHref && <MLLinkButton href={mlHref} label="telefone" />}
                   </div>
                 </div>
@@ -362,7 +405,7 @@ const OrderDetailPage = () => {
                 <MapPin size={18} strokeWidth={1.6} className="mt-0.5 text-[#A3A3A3]" />
                 <div>
                   <p className="text-[11px] font-medium uppercase tracking-wide text-[#A3A3A3]">Endereço completo</p>
-                  <div className="mt-1 space-y-0.5 text-[15px] font-semibold leading-snug text-[#0A0A0A]">
+                  <div className="mt-1 space-y-0.5 text-[15px] font-semibold leading-snug text-white">
                     {address.length > 0 ? address.map((line) => <p key={line}>{line}</p>) : <p>—</p>}
                   </div>
                 </div>
@@ -380,7 +423,7 @@ const OrderDetailPage = () => {
               )}
             </div>
             <div className="min-w-0 flex-1">
-              <p className="line-clamp-2 text-[14px] font-semibold text-[#0A0A0A]">{getProductName(order)}</p>
+              <p className="line-clamp-2 text-[14px] font-semibold text-white">{getProductName(order)}</p>
               <p className="mt-1 text-[12px] text-[#737373]">Qtd. {quantity} · {formatBRL(unitPrice)}</p>
             </div>
           </div>
@@ -399,7 +442,7 @@ const OrderDetailPage = () => {
         <button
           type="button"
           onClick={() => navigate("/dashboard/pedidos")}
-          className="mb-4 inline-flex h-9 items-center gap-2 rounded-lg px-2 text-[13px] font-semibold text-[#525252] transition hover:bg-white hover:text-[#0A0A0A]"
+          className="mb-4 inline-flex h-9 items-center gap-2 rounded-lg px-2 text-[13px] font-semibold text-white/80 transition hover:bg-white hover:text-white"
         >
           <ArrowLeft size={16} strokeWidth={1.5} />
           Voltar para pedidos
@@ -407,7 +450,7 @@ const OrderDetailPage = () => {
 
         {/* Header */}
         <div>
-          <h1 className="text-[24px] font-semibold tracking-normal text-[#0A0A0A]">Detalhes do Pedido</h1>
+          <h1 className="text-[24px] font-semibold tracking-normal text-white">Detalhes do Pedido</h1>
           <p className="mt-1 text-[13px] text-[#737373]">
             Acompanhe todas as informações do cliente e do pedido para realizar a compra com o fornecedor.
           </p>
@@ -416,7 +459,7 @@ const OrderDetailPage = () => {
         {/* Order Details card */}
         <section className="mt-8 rounded-2xl border border-black/[0.08] bg-white p-6 sm:p-7">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <h2 className="text-[16px] font-semibold text-[#0A0A0A]">Detalhes do pedido</h2>
+            <h2 className="text-[16px] font-semibold text-white">Detalhes do pedido</h2>
             {supplier ? (
               <a
                 href={supplier}
@@ -443,23 +486,23 @@ const OrderDetailPage = () => {
           <div className="mt-6 grid grid-cols-2 gap-y-5 sm:grid-cols-4 lg:grid-cols-5">
             <div>
               <p className="text-[11px] font-medium uppercase tracking-wide text-[#A3A3A3]">Nº do pedido</p>
-              <p className="mt-1.5 text-[14px] font-semibold text-[#0A0A0A]">#{getOrderCode(order)}</p>
+              <p className="mt-1.5 text-[14px] font-semibold text-white">#{getOrderCode(order)}</p>
             </div>
             <div>
               <p className="text-[11px] font-medium uppercase tracking-wide text-[#A3A3A3]">Data do pedido</p>
-              <p className="mt-1.5 text-[14px] font-semibold text-[#0A0A0A]">{formatDate(order.ordered_at ?? order.created_at)}</p>
+              <p className="mt-1.5 text-[14px] font-semibold text-white">{formatDate(order.ordered_at ?? order.created_at)}</p>
             </div>
             <div>
               <p className="text-[11px] font-medium uppercase tracking-wide text-[#A3A3A3]">Entrega</p>
-              <p className="mt-1.5 text-[14px] font-semibold text-[#0A0A0A]">{formatDate(order.date_delivered)}</p>
+              <p className="mt-1.5 text-[14px] font-semibold text-white">{formatDate(order.date_delivered)}</p>
             </div>
             <div>
               <p className="text-[11px] font-medium uppercase tracking-wide text-[#A3A3A3]">Itens</p>
-              <p className="mt-1.5 text-[14px] font-semibold text-[#0A0A0A]">{quantity} {quantity === 1 ? "item" : "itens"}</p>
+              <p className="mt-1.5 text-[14px] font-semibold text-white">{quantity} {quantity === 1 ? "item" : "itens"}</p>
             </div>
             <div>
               <p className="text-[11px] font-medium uppercase tracking-wide text-[#A3A3A3]">Status</p>
-              <p className={`mt-1.5 text-[14px] font-semibold ${isRefunded ? "text-[#B91C1C]" : "text-[#0A0A0A]"}`}>{statusLabel}</p>
+              <p className={`mt-1.5 text-[14px] font-semibold ${isRefunded ? "text-[#B91C1C]" : "text-white"}`}>{statusLabel}</p>
             </div>
           </div>
         </section>
@@ -467,7 +510,7 @@ const OrderDetailPage = () => {
         {/* Tracking */}
         <section className="mt-5 rounded-2xl border border-black/[0.08] bg-white p-6 sm:p-7">
           <div className="flex items-center justify-between">
-            <h2 className="text-[16px] font-semibold text-[#0A0A0A]">Rastreamento</h2>
+            <h2 className="text-[16px] font-semibold text-white">Rastreamento</h2>
             <p className="text-[12px] text-[#737373]">ID do pedido: #{getOrderCode(order)}</p>
           </div>
 
@@ -495,7 +538,7 @@ const OrderDetailPage = () => {
                   </div>
                   <p
                     className={`mt-3 text-center text-[12px] font-semibold ${
-                      i <= stage ? "text-[#0A0A0A]" : "text-[#A3A3A3]"
+                      i <= stage ? "text-white" : "text-[#A3A3A3]"
                     }`}
                   >
                     {step.label}
@@ -509,27 +552,27 @@ const OrderDetailPage = () => {
 
         {/* Customer info */}
         <section className="mt-5 rounded-2xl border border-black/[0.08] bg-white p-6 sm:p-7">
-          <h2 className="text-[16px] font-semibold text-[#0A0A0A]">Informações do cliente</h2>
+          <h2 className="text-[16px] font-semibold text-white">Informações do cliente</h2>
 
           <div className="mt-6 grid gap-6 md:grid-cols-2">
             <div className="flex items-start gap-3">
               <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#F5F5F5]">
-                <UserRound size={16} strokeWidth={1.8} className="text-[#0A0A0A]" />
+                <UserRound size={16} strokeWidth={1.8} className="text-white" />
               </div>
               <div className="min-w-0">
                 <p className="text-[11px] font-medium uppercase tracking-wide text-[#A3A3A3]">Nome</p>
-                <p className="mt-1 break-words text-[14px] font-semibold text-[#0A0A0A]">{clean(order.buyer_name)}</p>
+                <p className="mt-1 break-words text-[14px] font-semibold text-white">{clean(order.buyer_name)}</p>
               </div>
             </div>
 
             <div className="flex items-start gap-3">
               <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#F5F5F5]">
-                <Phone size={16} strokeWidth={1.8} className="text-[#0A0A0A]" />
+                <Phone size={16} strokeWidth={1.8} className="text-white" />
               </div>
               <div className="min-w-0">
                 <p className="text-[11px] font-medium uppercase tracking-wide text-[#A3A3A3]">Telefone</p>
                 <div className="mt-1 flex flex-wrap items-center gap-2">
-                  <p className="break-words text-[14px] font-semibold text-[#0A0A0A]">{clean(order.buyer_phone)}</p>
+                  <p className="break-words text-[14px] font-semibold text-white">{clean(order.buyer_phone)}</p>
                   {isMissing(order.buyer_phone) && mlHref && <MLLinkButton href={mlHref} label="telefone" />}
                 </div>
               </div>
@@ -537,12 +580,12 @@ const OrderDetailPage = () => {
 
             <div className="flex items-start gap-3">
               <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#F5F5F5]">
-                <Mail size={16} strokeWidth={1.8} className="text-[#0A0A0A]" />
+                <Mail size={16} strokeWidth={1.8} className="text-white" />
               </div>
               <div className="min-w-0">
                 <p className="text-[11px] font-medium uppercase tracking-wide text-[#A3A3A3]">E-mail</p>
                 <div className="mt-1 flex flex-wrap items-center gap-2">
-                  <p className="break-words text-[14px] font-semibold text-[#0A0A0A]">{clean(order.buyer_email)}</p>
+                  <p className="break-words text-[14px] font-semibold text-white">{clean(order.buyer_email)}</p>
                   {isMissing(order.buyer_email) && mlHref && <MLLinkButton href={mlHref} label="e-mail" />}
                 </div>
               </div>
@@ -550,11 +593,11 @@ const OrderDetailPage = () => {
 
             <div className="flex items-start gap-3">
               <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#F5F5F5]">
-                <MapPin size={16} strokeWidth={1.8} className="text-[#0A0A0A]" />
+                <MapPin size={16} strokeWidth={1.8} className="text-white" />
               </div>
               <div className="min-w-0">
                 <p className="text-[11px] font-medium uppercase tracking-wide text-[#A3A3A3]">Endereço de entrega</p>
-                <div className="mt-1 space-y-0.5 text-[14px] font-semibold leading-snug text-[#0A0A0A]">
+                <div className="mt-1 space-y-0.5 text-[14px] font-semibold leading-snug text-white">
                   {address.length > 0 ? address.map((line) => <p key={line}>{line}</p>) : <p>—</p>}
                 </div>
               </div>
@@ -564,7 +607,7 @@ const OrderDetailPage = () => {
 
         {/* Items */}
         <section className="mt-5 rounded-2xl border border-black/[0.08] bg-white p-6 sm:p-7">
-          <h2 className="text-[16px] font-semibold text-[#0A0A0A]">Itens do pedido</h2>
+          <h2 className="text-[16px] font-semibold text-white">Itens do pedido</h2>
 
           <div className="mt-5 overflow-hidden rounded-xl border border-black/[0.06]">
             <div className="hidden grid-cols-[minmax(0,1fr)_100px_100px_120px] items-center gap-4 border-b border-black/[0.06] bg-[#FAFAFA] px-5 py-3 text-[11px] font-medium uppercase tracking-wide text-[#737373] sm:grid">
@@ -583,13 +626,13 @@ const OrderDetailPage = () => {
                   )}
                 </div>
                 <div className="min-w-0">
-                  <p className="line-clamp-2 text-[14px] font-semibold text-[#0A0A0A]">{getProductName(order)}</p>
+                  <p className="line-clamp-2 text-[14px] font-semibold text-white">{getProductName(order)}</p>
                   <p className="mt-1 text-[12px] text-[#737373]">ID do produto: {clean(order.external_order_id)}</p>
                 </div>
               </div>
-              <p className="text-[13px] font-semibold text-[#0A0A0A] sm:text-center">{String(quantity).padStart(2, "0")}</p>
-              <p className="text-[13px] text-[#525252] sm:text-right">{formatBRL(unitPrice)}</p>
-              <p className="text-[14px] font-semibold text-[#0A0A0A] sm:text-right">{formatBRL(unitPrice * quantity)}</p>
+              <p className="text-[13px] font-semibold text-white sm:text-center">{String(quantity).padStart(2, "0")}</p>
+              <p className="text-[13px] text-white/80 sm:text-right">{formatBRL(unitPrice)}</p>
+              <p className="text-[14px] font-semibold text-white sm:text-right">{formatBRL(unitPrice * quantity)}</p>
             </div>
           </div>
 
@@ -597,21 +640,21 @@ const OrderDetailPage = () => {
             <div className="rounded-xl border border-black/[0.06] p-5">
               <div className="flex items-center justify-between text-[13px]">
                 <span className="text-[#737373]">Desconto</span>
-                <span className="font-semibold text-[#0A0A0A]">{formatBRL(discount)}</span>
+                <span className="font-semibold text-white">{formatBRL(discount)}</span>
               </div>
               <div className="mt-3 flex items-center justify-between text-[13px]">
                 <span className="text-[#737373]">Entrega</span>
-                <span className="font-semibold text-[#0A0A0A]">{formatBRL(shippingCost)}</span>
+                <span className="font-semibold text-white">{formatBRL(shippingCost)}</span>
               </div>
             </div>
             <div className="rounded-xl border border-black/[0.06] p-5">
               <div className="flex items-center justify-between text-[13px]">
                 <span className="text-[#737373]">Subtotal</span>
-                <span className="font-semibold text-[#0A0A0A]">{formatBRL(subtotal)}</span>
+                <span className="font-semibold text-white">{formatBRL(subtotal)}</span>
               </div>
               <div className="mt-3 flex items-center justify-between border-t border-black/[0.06] pt-3 text-[15px]">
-                <span className="font-semibold text-[#0A0A0A]">Total</span>
-                <span className="font-semibold text-[#0A0A0A]">{formatBRL(total)}</span>
+                <span className="font-semibold text-white">Total</span>
+                <span className="font-semibold text-white">{formatBRL(total)}</span>
               </div>
             </div>
           </div>
