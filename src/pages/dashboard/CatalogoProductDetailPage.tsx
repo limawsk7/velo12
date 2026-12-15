@@ -35,11 +35,11 @@ import { getProductPricingEstimate } from "@/lib/productPricing";
 const FAQItem = ({ question, answer }: { question: string; answer: string }) => {
   const [open, setOpen] = useState(false);
   return (
-    <div className="overflow-hidden rounded-[16px] border border-black/[0.10] bg-white transition-colors hover:border-black/20">
+    <div className="overflow-hidden rounded-[16px] border border-white/15 bg-white transition-colors hover:border-black/20">
       <button
         type="button"
         onClick={() => setOpen(!open)}
-        className="flex w-full items-center justify-between px-5 py-4 text-left text-[14px] font-semibold text-[#111]"
+        className="flex w-full items-center justify-between px-5 py-4 text-left text-[14px] font-semibold text-[#F9FAFB]"
       >
         <span>{question}</span>
         <ChevronDown
@@ -48,7 +48,7 @@ const FAQItem = ({ question, answer }: { question: string; answer: string }) => 
         />
       </button>
       <div className={`overflow-hidden px-5 transition-all duration-300 ${open ? "max-h-40 pb-5 opacity-100" : "max-h-0 opacity-0"}`}>
-        <p className="max-w-3xl text-[13px] leading-6 text-[#6B7280]">{answer}</p>
+        <p className="max-w-3xl text-[13px] leading-6 text-[#AAB4C3]">{answer}</p>
       </div>
     </div>
   );
@@ -318,7 +318,7 @@ const CatalogoProductDetailPage = () => {
 
   if (loading) {
     return (
-      <div className="-m-5 min-h-[calc(100%+2.5rem)] w-[calc(100%+2.5rem)] bg-white p-6 text-[#111111] sm:-m-6 sm:min-h-[calc(100%+3rem)] sm:w-[calc(100%+3rem)] sm:p-8 lg:-m-7 lg:min-h-[calc(100%+3.5rem)] lg:w-[calc(100%+3.5rem)] lg:p-10">
+      <div className="-m-5 min-h-[calc(100%+2.5rem)] w-[calc(100%+2.5rem)] bg-white p-6 text-[#F9FAFB] sm:-m-6 sm:min-h-[calc(100%+3rem)] sm:w-[calc(100%+3rem)] sm:p-8 lg:-m-7 lg:min-h-[calc(100%+3.5rem)] lg:w-[calc(100%+3.5rem)] lg:p-10">
         <div className="mx-auto grid max-w-[1200px] gap-8 lg:grid-cols-[minmax(0,1fr)_340px]">
           {/* GALERIA (miniaturas verticais + imagem principal) */}
           <div className="flex animate-pulse gap-4">
@@ -335,7 +335,7 @@ const CatalogoProductDetailPage = () => {
             <div className="mt-4 h-7 w-4/5 rounded-full bg-[#eef0f3]" />
             <div className="mt-3 h-7 w-3/5 rounded-full bg-[#eef0f3]" />
             <div className="mt-6 h-10 w-44 rounded-full bg-[#eef0f3]" />
-            <div className="mt-8 space-y-3 border-t border-black/[0.08] pt-6">
+            <div className="mt-8 space-y-3 border-t border-white/15 pt-6">
               <div className="h-4 w-40 rounded-full bg-[#eef0f3]" />
               <div className="h-4 w-32 rounded-full bg-[#eef0f3]" />
             </div>
@@ -432,12 +432,12 @@ const CatalogoProductDetailPage = () => {
           <button
             type="button"
             onClick={() => navigate("/dashboard/catalogo")}
-            className="flex items-center gap-2 text-[12px] font-semibold text-[#6B7280] transition-colors hover:text-[#111]"
+            className="flex items-center gap-2 text-[12px] font-semibold text-[#AAB4C3] transition-colors hover:text-[#F9FAFB]"
           >
             <ArrowLeft size={14} strokeWidth={2} />
             <span>Catálogo / {categoryLabel}</span>
           </button>
-          <div className="rounded-full bg-[#F3F3F2] px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#6B7280]">
+          <div className="rounded-full bg-[#F3F3F2] px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#AAB4C3]">
             {supplierLabel}
           </div>
         </div>
@@ -461,7 +461,7 @@ const CatalogoProductDetailPage = () => {
                   type="button"
                   aria-label="Voltar"
                   onClick={() => navigate(-1)}
-                  className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-white/80 text-[#111111] ring-1 ring-black/[0.06] backdrop-blur-sm transition-transform active:scale-95"
+                  className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-white/80 text-[#F9FAFB] ring-1 ring-black/[0.06] backdrop-blur-sm transition-transform active:scale-95"
                 >
                   <ArrowLeft size={18} strokeWidth={2} />
                 </button>
@@ -470,7 +470,7 @@ const CatalogoProductDetailPage = () => {
                   aria-label={favorited ? "Remover dos favoritos" : "Salvar para depois"}
                   aria-pressed={favorited}
                   onClick={handleToggleFavorite}
-                  className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-white/80 text-[#111111] ring-1 ring-black/[0.06] backdrop-blur-sm transition-transform active:scale-95"
+                  className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-white/80 text-[#F9FAFB] ring-1 ring-black/[0.06] backdrop-blur-sm transition-transform active:scale-95"
                 >
                   <Heart size={18} strokeWidth={2} className={favorited ? "fill-red-500 text-red-500" : ""} />
                 </button>
@@ -504,7 +504,7 @@ const CatalogoProductDetailPage = () => {
                     type="button"
                     aria-label="Imagem anterior"
                     onClick={() => setActiveImg((current) => (current - 1 + gallery.length) % gallery.length)}
-                    className="absolute left-3 top-1/2 z-10 inline-flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-white/80 text-[#111111] ring-1 ring-black/[0.06] backdrop-blur-sm transition-transform active:scale-95"
+                    className="absolute left-3 top-1/2 z-10 inline-flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-white/80 text-[#F9FAFB] ring-1 ring-black/[0.06] backdrop-blur-sm transition-transform active:scale-95"
                   >
                     <ChevronLeft size={20} strokeWidth={2} />
                   </button>
@@ -512,7 +512,7 @@ const CatalogoProductDetailPage = () => {
                     type="button"
                     aria-label="Próxima imagem"
                     onClick={() => setActiveImg((current) => (current + 1) % gallery.length)}
-                    className="absolute right-3 top-1/2 z-10 inline-flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-white/80 text-[#111111] ring-1 ring-black/[0.06] backdrop-blur-sm transition-transform active:scale-95"
+                    className="absolute right-3 top-1/2 z-10 inline-flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-white/80 text-[#F9FAFB] ring-1 ring-black/[0.06] backdrop-blur-sm transition-transform active:scale-95"
                   >
                     <ChevronRight size={20} strokeWidth={2} />
                   </button>
@@ -532,7 +532,7 @@ const CatalogoProductDetailPage = () => {
               {categoryLabel}
             </span>
 
-            <h1 className="max-w-[340px] text-[16px] font-normal leading-[1.3] tracking-[-0.01em] text-[#111111]">
+            <h1 className="max-w-[340px] text-[16px] font-normal leading-[1.3] tracking-[-0.01em] text-[#F9FAFB]">
               {product.title}
             </h1>
 
@@ -544,17 +544,17 @@ const CatalogoProductDetailPage = () => {
               foi para o modal de publicação, que é onde ele define o preço de venda de
               verdade (ImportProductModal, passo "Precificação").
             */}
-            <div className="mt-5 border-t border-black/[0.08] pt-5">
+            <div className="mt-5 border-t border-white/15 pt-5">
               <p className="text-[12px] font-semibold text-[#64748B]">Preço de venda sugerido</p>
               <div className="mt-1 flex items-end justify-between gap-4">
-                <span className="text-[32px] font-bold leading-none text-[#111111]">{formatPrice(pricing.suggestedSalePrice)}</span>
+                <span className="text-[32px] font-bold leading-none text-[#F9FAFB]">{formatPrice(pricing.suggestedSalePrice)}</span>
                 <div className="text-right">
                   <p className="text-[11px] font-semibold text-[#64748B]">Sobra bruta estimada</p>
                   <p className="text-[20px] font-bold text-[#15803D]">{formatPrice(pricing.grossRemainder)}</p>
                 </div>
               </div>
               <p className="mt-2 text-[12px] leading-5 text-[#64748B]">Estimativa antes das taxas do Mercado Livre, frete e impostos.</p>
-              <p className="mt-2 text-[13px] text-[#52525B]">Você paga <strong className="text-[#111111]">{formatPrice(product.price)}</strong> pelo produto.</p>
+              <p className="mt-2 text-[13px] text-[#52525B]">Você paga <strong className="text-[#F9FAFB]">{formatPrice(product.price)}</strong> pelo produto.</p>
 
 
               {/*
@@ -566,17 +566,17 @@ const CatalogoProductDetailPage = () => {
               */}
               <div className="mt-5 space-y-1.5 text-[13px] leading-[1.5]">
                 {product.stockQuantity !== null && product.stockQuantity > 0 ? (
-                  <p className="font-semibold text-[#111111]">
+                  <p className="font-semibold text-[#F9FAFB]">
                     Estoque disponível
-                    <span className="font-normal text-[#71717A]"> · {product.stockQuantity} unidades</span>
+                    <span className="font-normal text-[#AAB4C3]"> · {product.stockQuantity} unidades</span>
                   </p>
                 ) : null}
-                <p className="text-[#71717A]">
-                  Fornecedor: <span className="text-[#111111]">{supplierLabel}</span>
+                <p className="text-[#AAB4C3]">
+                  Fornecedor: <span className="text-[#F9FAFB]">{supplierLabel}</span>
                 </p>
                 {product.brand ? (
-                  <p className="text-[#71717A]">
-                    Marca: <span className="text-[#111111]">{product.brand}</span>
+                  <p className="text-[#AAB4C3]">
+                    Marca: <span className="text-[#F9FAFB]">{product.brand}</span>
                   </p>
                 ) : null}
               </div>
@@ -667,7 +667,7 @@ const CatalogoProductDetailPage = () => {
               <div className="flex items-start justify-between gap-4">
                 <div className="min-w-0">
                   <p className="text-[12px] leading-5 text-[#8A8A86]">Novo</p>
-                  <h1 className="mt-2 text-[20px] font-semibold leading-[1.18] tracking-[-0.02em] text-[#111]">
+                  <h1 className="mt-2 text-[20px] font-semibold leading-[1.18] tracking-[-0.02em] text-[#F9FAFB]">
                     {product.title}
                   </h1>
                 </div>
@@ -693,22 +693,22 @@ const CatalogoProductDetailPage = () => {
                   Preço do fornecedor
                 </p>
                 <div className="mt-1.5 flex items-center justify-between gap-3">
-                  <span className="text-[32px] font-semibold leading-none tracking-[-0.04em] text-[#111]">
+                  <span className="text-[32px] font-semibold leading-none tracking-[-0.04em] text-[#F9FAFB]">
                     {formatPrice(product.price)}
                   </span>
                 </div>
-                <p className="mt-2 text-[12px] leading-5 text-[#6B6B67]">
+                <p className="mt-2 text-[12px] leading-5 text-[#AAB4C3]">
                   Você define o seu preço de venda na hora de publicar.
                 </p>
 
               </div>
 
-              <div className="mt-5 space-y-1.5 border-t border-black/[0.08] pt-5">
-                <p className="text-[14px] font-semibold text-[#111]">Estoque disponível</p>
-                <p className="text-[13px] text-[#333]">
+              <div className="mt-5 space-y-1.5 border-t border-white/15 pt-5">
+                <p className="text-[14px] font-semibold text-[#F9FAFB]">Estoque disponível</p>
+                <p className="text-[13px] text-[#D1D5DB]">
                   Quantidade: <span className="font-semibold">{product.stockQuantity ?? "Não informado"}</span>
                 </p>
-                <p className="text-[12px] text-[#6B6B67]">Fornecedor: {supplierLabel}</p>
+                <p className="text-[12px] text-[#AAB4C3]">Fornecedor: {supplierLabel}</p>
               </div>
 
               <div className="mt-5 grid gap-2">
@@ -753,7 +753,7 @@ const CatalogoProductDetailPage = () => {
                 )}
               </div>
 
-              <div className="mt-5 space-y-2.5 border-t border-black/[0.08] pt-4 text-[12px] leading-5 text-[#6B6B67]">
+              <div className="mt-5 space-y-2.5 border-t border-white/15 pt-4 text-[12px] leading-5 text-[#AAB4C3]">
                 <p className="flex gap-2">
                   <ShieldCheck size={16} className="mt-0.5 shrink-0 text-[#00A650]" />
                   Catálogo Velo validado via {supplierLabel}.
@@ -774,16 +774,16 @@ const CatalogoProductDetailPage = () => {
         */}
         <div className="mx-auto max-w-[820px] lg:mt-6">
         <section className="py-6 lg:py-10">
-          <h2 className="text-[18px] font-normal tracking-[-0.02em] text-[#333] lg:text-[24px]">
+          <h2 className="text-[18px] font-normal tracking-[-0.02em] text-[#D1D5DB] lg:text-[24px]">
             Características do produto
           </h2>
           <div className="mt-5 grid gap-x-10 gap-y-4 sm:grid-cols-2 lg:mt-7 lg:gap-y-5">
             {productCharacteristics.map(({ icon: Icon, label, value }) => (
               <div key={label} className="flex items-center gap-4">
-                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[#F5F5F5] text-[#333]">
+                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[#1B2534] text-[#D1D5DB]">
                   <Icon size={18} strokeWidth={1.7} />
                 </span>
-                <p className="min-w-0 text-[14px] leading-5 text-[#333]">
+                <p className="min-w-0 text-[14px] leading-5 text-[#D1D5DB]">
                   {label}: <span className="font-semibold">{value}</span>
                 </p>
               </div>
@@ -791,8 +791,8 @@ const CatalogoProductDetailPage = () => {
           </div>
         </section>
 
-        <section className="border-t border-black/[0.10] py-10">
-          <h2 className="text-[18px] font-normal tracking-[-0.02em] text-[#333] lg:text-[24px]">Descrição</h2>
+        <section className="border-t border-white/15 py-10">
+          <h2 className="text-[18px] font-normal tracking-[-0.02em] text-[#D1D5DB] lg:text-[24px]">Descrição</h2>
           {product.description ? (
             <div className="mt-7">
               <div
@@ -801,7 +801,7 @@ const CatalogoProductDetailPage = () => {
               >
                 <div
                   ref={measureDescNode}
-                  className="velo-catalog-description overflow-x-auto text-[14px] font-light leading-[1.7] text-[#D1D5DB] lg:text-[18px] lg:leading-8 prose prose-sm max-w-none [&_*]:max-w-full [&_p]:my-0 [&_p+p]:mt-5 [&_table]:!my-4 [&_table]:!w-full [&_table]:!table-fixed [&_table]:border-collapse [&_th]:border [&_th]:border-black/10 [&_th]:bg-[#F5F5F5] [&_th]:!w-[38%] [&_th]:px-3 [&_th]:py-2 [&_th]:text-[13px] [&_th]:font-semibold [&_th]:!text-left [&_th]:align-top [&_th]:whitespace-normal [&_th]:break-words [&_td]:border [&_td]:border-black/10 [&_td]:px-3 [&_td]:py-2 [&_td]:text-[13px] [&_td]:!text-left [&_td]:align-top [&_td]:whitespace-normal [&_td]:break-words [&_h3]:text-[16px] [&_h3]:font-semibold [&_h3]:mt-5 [&_h3]:mb-2 [&_img]:hidden"
+                  className="velo-catalog-description overflow-x-auto text-[14px] font-light leading-[1.7] text-[#D1D5DB] lg:text-[18px] lg:leading-8 prose prose-sm max-w-none [&_*]:max-w-full [&_p]:my-0 [&_p+p]:mt-5 [&_table]:!my-4 [&_table]:!w-full [&_table]:!table-fixed [&_table]:border-collapse [&_th]:border [&_th]:border-black/10 [&_th]:bg-[#1B2534] [&_th]:!w-[38%] [&_th]:px-3 [&_th]:py-2 [&_th]:text-[13px] [&_th]:font-semibold [&_th]:!text-left [&_th]:align-top [&_th]:whitespace-normal [&_th]:break-words [&_td]:border [&_td]:border-black/10 [&_td]:px-3 [&_td]:py-2 [&_td]:text-[13px] [&_td]:!text-left [&_td]:align-top [&_td]:whitespace-normal [&_td]:break-words [&_h3]:text-[16px] [&_h3]:font-semibold [&_h3]:mt-5 [&_h3]:mb-2 [&_img]:hidden"
                   dangerouslySetInnerHTML={{ __html: product.description }}
                 />
                 {!descExpanded && descOverflows ? (
@@ -827,8 +827,8 @@ const CatalogoProductDetailPage = () => {
         </section>
 
         {/* FAQ */}
-        <section className="border-t border-black/[0.10] py-10">
-          <h2 className="mb-6 text-[19px] font-semibold tracking-[-0.04em] text-[#111] lg:text-[26px]">
+        <section className="border-t border-white/15 py-10">
+          <h2 className="mb-6 text-[19px] font-semibold tracking-[-0.04em] text-[#F9FAFB] lg:text-[26px]">
             Perguntas frequentes
           </h2>
           <div className="space-y-3">
@@ -852,7 +852,7 @@ const CatalogoProductDetailPage = () => {
         {related.length > 0 && (
           <section className="mt-6 py-8">
             <div className="mb-6 flex items-center justify-between">
-              <h2 className="text-[19px] font-semibold tracking-[-0.04em] text-[#111] lg:text-[26px]">
+              <h2 className="text-[19px] font-semibold tracking-[-0.04em] text-[#F9FAFB] lg:text-[26px]">
                 Produtos relacionados
               </h2>
               <div className="flex items-center gap-2">
@@ -861,7 +861,7 @@ const CatalogoProductDetailPage = () => {
                   onClick={() =>
                     setRelatedIndex((c) => (c - 1 + related.length) % related.length)
                   }
-                  className="flex h-9 w-9 items-center justify-center rounded-full border border-black/10 text-[#111] transition-colors hover:bg-[#F1F1F0]"
+                  className="flex h-9 w-9 items-center justify-center rounded-full border border-black/10 text-[#F9FAFB] transition-colors hover:bg-[#F1F1F0]"
                   aria-label="Anterior"
                 >
                   <ChevronLeft size={14} />
@@ -869,7 +869,7 @@ const CatalogoProductDetailPage = () => {
                 <button
                   type="button"
                   onClick={() => setRelatedIndex((c) => (c + 1) % related.length)}
-                  className="flex h-9 w-9 items-center justify-center rounded-full border border-black/10 text-[#111] transition-colors hover:bg-[#F1F1F0]"
+                  className="flex h-9 w-9 items-center justify-center rounded-full border border-black/10 text-[#F9FAFB] transition-colors hover:bg-[#F1F1F0]"
                   aria-label="Próximo"
                 >
                   <ChevronRight size={14} />
@@ -895,9 +895,9 @@ const CatalogoProductDetailPage = () => {
                       />
                     </div>
                     <div className="mt-3">
-                      <div className="line-clamp-2 text-[13px] font-semibold leading-5 text-[#111]">{p.title}</div>
+                      <div className="line-clamp-2 text-[13px] font-semibold leading-5 text-[#F9FAFB]">{p.title}</div>
                       <div className="mt-2 flex items-center gap-2">
-                        <span className="text-[15px] font-bold text-[#111]">
+                        <span className="text-[15px] font-bold text-[#F9FAFB]">
                           {formatPrice(p.price)}
                         </span>
                       </div>
@@ -919,14 +919,14 @@ const CatalogoProductDetailPage = () => {
 
       {showSalesPageSoon ? (
         <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/35 px-4 backdrop-blur-[6px]">
-          <div className="w-full max-w-[420px] rounded-[28px] border border-black/[0.08] bg-white p-6 text-center shadow-[0_28px_80px_rgba(0,0,0,0.22)]">
-            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-[#F4F4F3] text-[#111]">
+          <div className="w-full max-w-[420px] rounded-[28px] border border-white/15 bg-white p-6 text-center shadow-[0_28px_80px_rgba(0,0,0,0.22)]">
+            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-[#F4F4F3] text-[#F9FAFB]">
               <FilePlus2 size={23} strokeWidth={1.7} />
             </div>
-            <h2 className="mt-5 text-[22px] font-semibold tracking-[-0.04em] text-[#111]">
+            <h2 className="mt-5 text-[22px] font-semibold tracking-[-0.04em] text-[#F9FAFB]">
               Página de vendas individual em breve
             </h2>
-            <p className="mx-auto mt-3 max-w-[320px] text-[14px] leading-6 text-[#6B7280]">
+            <p className="mx-auto mt-3 max-w-[320px] text-[14px] leading-6 text-[#AAB4C3]">
               Sua loja ativa foi preservada. Em breve você poderá criar uma página de vendas separada para este produto sem refazer o onboarding.
             </p>
             <button
