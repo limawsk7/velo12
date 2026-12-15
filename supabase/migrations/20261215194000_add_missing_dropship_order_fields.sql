@@ -16,7 +16,6 @@ alter table public.dropship_orders
   add column if not exists shipping_label_wait_alerted_at timestamptz;
 
 create unique index if not exists dropship_orders_ml_order_id_unique
-  on public.dropship_orders (ml_order_id)
-  where ml_order_id is not null;
+  on public.dropship_orders (ml_order_id);
 
 notify pgrst, 'reload schema';
