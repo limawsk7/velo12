@@ -65,7 +65,9 @@ async function verifyLogin(credentials) {
     }
 
     const currentUrl = new URL(page.url());
-    const stillOnLogin = await page.locator('input[type="password"]').count() > 0;
+    const emailFieldVisible = await page.locator('input[type="email"], input#username, input[name="username"], input[name="log"], input[autocomplete="username"], input[name*="email" i], input[placeholder*="email" i]').first().isVisible().catch(() => false);
+    const passwordFieldVisible = await page.locator('input[type="password"]').first().isVisible().catch(() => false);
+    const stillOnLogin = emailFieldVisible && passwordFieldVisible;
     const rawBodyText = await page.locator("body").innerText().catch(() => "");
     const bodyText = rawBodyText.replaceAll(credentials.email, "[email]").slice(0, 6000);
     const successText = /minha conta|meus pedidos|sair|minha área|minha area|olá[,! ]/i.test(bodyText);
@@ -79,7 +81,7 @@ async function verifyLogin(credentials) {
       return { status: "invalid_credentials", message: "A C7Drop recusou o e-mail ou a senha informados. Confira os dados e tente novamente.", metadata: { url: currentUrl.href } };
     }
     const visibleError = bodyText.match(/(?:erro|falha|não foi possível|nao foi possivel|tente novamente)[^\n]{0,180}/i)?.[0] ?? null;
-    return { status: "manual_action_required", message: visibleError ? `A C7Drop não confirmou o login: ${visibleError}` : "O site não apresentou uma confirmação clara do login. É necessária validação manual para não marcar a conta incorretamente como conectada.", metadata: { url: currentUrl.href, login_form_visible: stillOnLogin, page_title: await page.title().catch(() => ""), page_text_excerpt: bodyText.slice(0, 1200), password_field_count: await page.locator('input[type="password"]').count() } };
+    return { status: "manual_action_required", message: visibleError ? `A C7Drop não confirmou o login: ${visibleError}` : "O site não apresentou uma confirmação clara do login. É necessária validação manual para não marcar a conta incorretamente como conectada.", metadata: { url: currentUrl.href, login_form_visible: stillOnLogin, page_title: await page.title().catch(() => ""), password_field_count: await page.locator('input[type="password"]').count() } };
   } finally {
     await context.close().catch(() => {});
     await browser.close().catch(() => {});
