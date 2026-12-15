@@ -424,8 +424,8 @@ const CatalogoProductDetailPage = () => {
   };
 
   return (
-    <div ref={pageRef} className="-m-5 shrink-0 min-h-[calc(100%+2.5rem)] w-[calc(100%+2.5rem)] bg-white pb-4 text-[#111111] sm:-m-6 sm:min-h-[calc(100%+3rem)] sm:w-[calc(100%+3rem)] lg:-m-7 lg:min-h-[calc(100%+3.5rem)] lg:w-[calc(100%+3.5rem)] lg:pb-0">
-      <div key={product.id} className="mx-auto min-h-screen w-full max-w-[1200px] animate-fade-in px-5 py-6 sm:px-8 sm:py-8 lg:px-8 lg:py-10">
+    <div ref={pageRef} data-velo-catalog-detail className="-m-5 shrink-0 min-h-[calc(100%+2.5rem)] w-[calc(100%+2.5rem)] bg-[#090B10] pb-4 text-[#F3F4F6] sm:-m-6 sm:min-h-[calc(100%+3rem)] sm:w-[calc(100%+3rem)] lg:-m-7 lg:min-h-[calc(100%+3.5rem)] lg:w-[calc(100%+3.5rem)] lg:pb-0">
+      <div key={product.id} className="mx-auto min-h-screen w-full max-w-[1200px] animate-fade-in px-5 py-6 text-[#F3F4F6] sm:px-8 sm:py-8 lg:px-8 lg:py-10">
 
         {/* CABEÇALHO DA PÁGINA */}
         <div className="mb-5 hidden items-center justify-between px-2 lg:flex">
@@ -801,7 +801,7 @@ const CatalogoProductDetailPage = () => {
               >
                 <div
                   ref={measureDescNode}
-                  className="overflow-x-auto text-[14px] font-light leading-[1.7] text-[#666] lg:text-[18px] lg:leading-8 prose prose-sm max-w-none [&_*]:max-w-full [&_p]:my-0 [&_p+p]:mt-5 [&_table]:!my-4 [&_table]:!w-full [&_table]:!table-fixed [&_table]:border-collapse [&_th]:border [&_th]:border-black/10 [&_th]:bg-[#F5F5F5] [&_th]:!w-[38%] [&_th]:px-3 [&_th]:py-2 [&_th]:text-[13px] [&_th]:font-semibold [&_th]:!text-left [&_th]:align-top [&_th]:whitespace-normal [&_th]:break-words [&_td]:border [&_td]:border-black/10 [&_td]:px-3 [&_td]:py-2 [&_td]:text-[13px] [&_td]:!text-left [&_td]:align-top [&_td]:whitespace-normal [&_td]:break-words [&_h3]:text-[16px] [&_h3]:font-semibold [&_h3]:mt-5 [&_h3]:mb-2 [&_img]:hidden"
+                  className="velo-catalog-description overflow-x-auto text-[14px] font-light leading-[1.7] text-[#D1D5DB] lg:text-[18px] lg:leading-8 prose prose-sm max-w-none [&_*]:max-w-full [&_p]:my-0 [&_p+p]:mt-5 [&_table]:!my-4 [&_table]:!w-full [&_table]:!table-fixed [&_table]:border-collapse [&_th]:border [&_th]:border-black/10 [&_th]:bg-[#F5F5F5] [&_th]:!w-[38%] [&_th]:px-3 [&_th]:py-2 [&_th]:text-[13px] [&_th]:font-semibold [&_th]:!text-left [&_th]:align-top [&_th]:whitespace-normal [&_th]:break-words [&_td]:border [&_td]:border-black/10 [&_td]:px-3 [&_td]:py-2 [&_td]:text-[13px] [&_td]:!text-left [&_td]:align-top [&_td]:whitespace-normal [&_td]:break-words [&_h3]:text-[16px] [&_h3]:font-semibold [&_h3]:mt-5 [&_h3]:mb-2 [&_img]:hidden"
                   dangerouslySetInnerHTML={{ __html: product.description }}
                 />
                 {!descExpanded && descOverflows ? (
@@ -820,7 +820,7 @@ const CatalogoProductDetailPage = () => {
               ) : null}
             </div>
           ) : (
-            <p className="mt-5 text-[14px] font-light leading-[1.7] text-[#666] lg:mt-7 lg:text-[18px] lg:leading-8">
+            <p className="mt-5 text-[14px] font-light leading-[1.7] text-[#D1D5DB] lg:mt-7 lg:text-[18px] lg:leading-8">
               O fornecedor ainda não disponibilizou uma descrição detalhada para este produto.
             </p>
           )}
