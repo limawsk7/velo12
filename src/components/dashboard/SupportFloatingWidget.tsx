@@ -101,6 +101,7 @@ const SupportFloatingWidget = () => {
   const [ratingStars, setRatingStars] = useState(0);
   const [ratingComment, setRatingComment] = useState("");
   const [savingRating, setSavingRating] = useState(false);
+  const handledClosedTickets = useRef(new Set<string>());
   const bottomRef = useRef<HTMLDivElement>(null);
 
   const openTickets = useMemo(() => tickets.filter((ticket) => ticket.status === "open"), [tickets]);
@@ -109,6 +110,8 @@ const SupportFloatingWidget = () => {
     [selectedTicketId, tickets],
   );
   const finishTicketForCustomer = async (ticketId: string) => {
+    if (handledClosedTickets.current.has(ticketId)) return;
+    handledClosedTickets.current.add(ticketId);
     setActiveSupportTicketId(null);
     setSelectedTicketId(null);
     setMessages([]);
