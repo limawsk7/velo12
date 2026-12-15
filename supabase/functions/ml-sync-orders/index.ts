@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { dispatchOrderToBot } from "./c7dropBotDispatch.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -101,6 +102,8 @@ Deno.serve(async (req: Request) => {
   let total = 0;
   let synced = 0;
   const matched: Array<{ id: string; title: string; date: string; amount: number }> = [];
+  let dispatched = 0;
+  let dispatchNeedsReview = 0;
   for (let page = 0; page < 20; page++) {
     params.set("offset", String(offset));
     const response = await fetch("https://api.mercadolibre.com/orders/search?" + params.toString(), {
@@ -130,14 +133,27 @@ Deno.serve(async (req: Request) => {
         buyer_name: buyerName, sale_price: amount / quantity, total_amount: amount, quantity,
         status: "paid", ordered_at: orderedAt, created_at: order.date_created ?? orderedAt,
       };
-      const { error: saveError } = await admin.from("orders").upsert(row, {
+      const { data: savedOrder, error: saveError } = await admin.from("orders").upsert(row, {
         onConflict: "user_id,platform,external_order_id",
-      });
-      if (saveError) {
-        console.error("[ml-sync-orders] Order upsert failed:", saveError.message);
+      }).select("id").single();
+      if (saveError || !savedOrder?.id) {
+        console.error("[ml-sync-orders] Order upsert failed:", saveError?.message ?? "missing order id");
         return json({ error: "Could not save an order", synced }, 500);
       }
       synced++;
+
+      // Além de salvar a venda na tela, conecta o pedido à fila real de
+      // dropshipping. O upsert do dispatcher é idempotente por ml_order_id.
+      const dispatchResult = await dispatchOrderToBot(admin, {
+        orderId: savedOrder.id,
+        mlOrderId: String(order.id),
+        userId: authData.user.id,
+        mlOrder: order,
+        precoMl: amount,
+        accessToken,
+      });
+      if (dispatchResult.dispatched) dispatched++;
+      else dispatchNeedsReview++;
       if (/carregador/i.test(title) && /(ps5|controle)/i.test(title)) {
         matched.push({ id: String(order.id), title, date: orderedAt, amount });
       }
@@ -145,5 +161,8 @@ Deno.serve(async (req: Request) => {
     offset += results.length;
     if (!results.length || offset >= total || results.length < 50) break;
   }
-  return json({ success: true, scanned: total, synced, days, from: from.toISOString(), to: to.toISOString(), matched_products: matched });
+  return json({
+    success: true, scanned: total, synced, dispatched, dispatch_needs_review: dispatchNeedsReview,
+    days, from: from.toISOString(), to: to.toISOString(), matched_products: matched,
+  });
 });
