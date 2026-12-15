@@ -17,23 +17,30 @@ export default function SalesDashboardPage() {
     queryKey: ["sales-dashboard", user?.id],
     enabled: !!user,
     queryFn: async (): Promise<Sale[]> => {
-      const [ml, store] = await Promise.all([
-        supabase.from("ml_orders_view").select("id,created_at,ordered_at,total_amount,sale_price,quantity,status,user_id").eq("user_id", user!.id).order("created_at", { ascending: false }).limit(2000),
-        supabase.from("store_orders").select("id,created_at,total,quantity,payment_status,user_id").eq("user_id", user!.id).order("created_at", { ascending: false }).limit(2000),
-      ]);
-      if (ml.error) throw ml.error;
-      if (store.error) throw store.error;
+      const { error: syncError } = await supabase.functions.invoke("ml-sync-orders", {
+        body: { days: 120 },
+      });
+      if (syncError) console.warn("[sales-dashboard] sincronização ML:", syncError.message);
+
+      const { data, error } = await supabase
+        .from("orders")
+        .select("id,created_at,ordered_at,total_amount,sale_price,quantity,status,user_id,platform")
+        .eq("user_id", user!.id)
+        .order("ordered_at", { ascending: false })
+        .limit(2000);
+      if (error) throw error;
+
       const paid = new Set(["paid", "approved", "completed", "delivered", "shipped", "in_transit"]);
-      const mlSales: Sale[] = (ml.data ?? []).filter((r: any) => paid.has(String(r.status ?? "").toLowerCase())).map((r: any) => ({
-        id: "ml-" + r.id, date: r.ordered_at || r.created_at,
-        amount: Number(r.total_amount ?? (Number(r.sale_price ?? 0) * Number(r.quantity ?? 1))),
-        quantity: Number(r.quantity ?? 1), source: "Mercado Livre",
-      })).filter((r) => !!r.date && Number.isFinite(r.amount));
-      const storeSales: Sale[] = (store.data ?? []).filter((r: any) => paid.has(String(r.payment_status ?? "").toLowerCase())).map((r: any) => ({
-        id: "store-" + r.id, date: r.created_at, amount: Number(r.total ?? 0),
-        quantity: Number(r.quantity ?? 1), source: "Loja",
-      })).filter((r) => !!r.date && Number.isFinite(r.amount));
-      return [...mlSales, ...storeSales];
+      return (data ?? [])
+        .filter((r: any) => paid.has(String(r.status ?? "").toLowerCase()))
+        .map((r: any) => ({
+          id: (r.platform === "mercadolivre" ? "ml-" : "store-") + r.id,
+          date: r.ordered_at || r.created_at,
+          amount: Number(r.total_amount ?? (Number(r.sale_price ?? 0) * Number(r.quantity ?? 1))),
+          quantity: Number(r.quantity ?? 1),
+          source: r.platform === "mercadolivre" ? "Mercado Livre" : "Loja",
+        }))
+        .filter((r: Sale) => !!r.date && Number.isFinite(r.amount));
     },
   });
   const filtered = useMemo(() => {
