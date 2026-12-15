@@ -133,7 +133,7 @@ export const ProductFavoriteButton = ({
       event.stopPropagation();
       onToggleFavorite();
     }}
-    className={`absolute right-2 top-2 inline-flex h-8 w-8 items-center justify-center rounded-full border border-black/10 bg-white/95 text-[#111111] shadow-[0_4px_12px_rgba(17,24,39,0.12)] backdrop-blur-sm transition-transform active:scale-90 ${className}`}
+    className={`absolute right-2 top-2 inline-flex h-8 w-8 items-center justify-center rounded-full border border-white/20 bg-[#141B28]/95 text-white shadow-[0_4px_12px_rgba(0,0,0,0.35)] backdrop-blur-sm transition-transform active:scale-90 ${className}`}
   >
     <Heart
       size={15}
@@ -198,7 +198,7 @@ export const ProductCard = ({
         {product.images && product.images.length < 3 && (
           <span
             title="Este produto tem menos de 3 fotos — pode ser recusado na publicação no ML"
-            className={`absolute rounded-full border border-[#E6E6E8] bg-white/95 font-medium tracking-tight text-[#6B7280] backdrop-blur-sm items-center gap-1 cursor-help ${denseMobile ? "hidden md:flex md:left-3 md:top-3 md:px-2 md:py-1 md:text-[9px]" : "left-3 top-3 flex px-2 py-1 text-[9px]"}`}
+            className={`absolute rounded-full border border-[#E6E6E8] bg-white/95 font-medium tracking-tight text-[#AAB4C3] backdrop-blur-sm items-center gap-1 cursor-help ${denseMobile ? "hidden md:flex md:left-3 md:top-3 md:px-2 md:py-1 md:text-[9px]" : "left-3 top-3 flex px-2 py-1 text-[9px]"}`}
           >
             <AlertCircle size={10} className="text-[#6B7280]" />
             <span>Fotos insuficientes</span>
@@ -239,7 +239,7 @@ export const ProductCard = ({
 
       <div className={denseMobile ? "pt-2.5 md:pt-3" : compact ? "pt-3" : "pt-3"}>
         <h2
-          className={`truncate font-semibold tracking-[-0.03em] text-[#111111] transition-colors hover:text-[#2563EB] ${
+          className={`truncate font-semibold tracking-[-0.03em] text-[#F3F4F6] transition-colors hover:text-[#60A5FA] ${
             denseMobile ? "text-[11.5px] leading-[16px] md:text-[13px] md:leading-[18px]" : compact ? "text-[12.5px] leading-[17px]" : "text-[13px] leading-[18px]"
           }`}
         >
@@ -257,15 +257,15 @@ export const ProductCard = ({
             {hasMetrics && rating !== null && (
               <>
                 <Star size={denseMobile ? 10 : 11} strokeWidth={0} className="shrink-0 fill-[#F5A623]" />
-                <span className="font-medium text-[#111111]">{rating.toFixed(1)}</span>
+                <span className="font-medium text-[#F3F4F6]">{rating.toFixed(1)}</span>
               </>
             )}
             {hasMetrics && socialProofCount !== null && (
-              <span className="truncate text-[#9A9A94]">({formatReviewCount(socialProofCount)} vendas)</span>
+              <span className="truncate text-[#AAB4C3]">({formatReviewCount(socialProofCount)} vendas)</span>
             )}
           </div>
 
-          <span className={`shrink-0 font-semibold tracking-[-0.025em] text-[#111111] ${denseMobile ? "text-[11.5px] md:text-[13px]" : "text-[13px]"}`}>
+          <span className={`shrink-0 font-semibold tracking-[-0.025em] text-[#F3F4F6] ${denseMobile ? "text-[11.5px] md:text-[13px]" : "text-[13px]"}`}>
             {formatPrice(product.preco)}
           </span>
         </div>
@@ -281,7 +281,7 @@ export const ProductCard = ({
         {denseMobile && typeof product.suggestedPrice === "number" && product.suggestedPrice > product.preco && (
           <div className="mt-2 border-t border-black/[0.06] pt-2 md:hidden">
             <div className="flex items-end justify-between gap-2">
-              <span className="text-[9px] font-semibold leading-tight text-[#6B7280]">Preço sugerido<br /><strong className="text-[12px] text-[#111111]">{formatPrice(product.suggestedPrice)}</strong></span>
+              <span className="text-[9px] font-semibold leading-tight text-[#6B7280]">Preço sugerido<br /><strong className="text-[12px] text-[#F3F4F6]">{formatPrice(product.suggestedPrice)}</strong></span>
               <span className="text-right text-[9px] font-semibold leading-tight text-[#6B7280]">Sobra bruta estimada<br /><strong className="text-[12px] text-[#15803D]">{formatPrice(product.suggestedPrice - product.preco)}</strong></span>
             </div>
             <p className="mt-1 text-[8px] font-medium text-[#6B7280]">Antes das taxas do Mercado Livre, frete e impostos.</p>
