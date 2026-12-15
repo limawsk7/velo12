@@ -198,6 +198,26 @@ const SupportFloatingWidget = () => {
           const activeTicket = nextTickets.find((ticket) => ticket.id === activeTicketId && ticket.status === "open");
           setSelectedTicketId(activeTicket?.id ?? null);
           if (activeTicketId && !activeTicket) setActiveSupportTicketId(null);
+
+          // Recupera encerramentos recentes caso a sessão anterior já tenha limpado o ID local.
+          if (!activeTicket) {
+            const recentClosed = nextTickets
+              .filter((ticket) => ticket.status === "closed" && Date.now() - new Date(ticket.updated_at).getTime() < 30 * 24 * 60 * 60 * 1000)
+              .slice(0, 20);
+            if (recentClosed.length) {
+              const { data: ratings, error: ratingsError } = await db
+                .from("support_ticket_ratings")
+                .select("ticket_id")
+                .in("ticket_id", recentClosed.map((ticket) => ticket.id));
+              if (ratingsError) {
+                console.error("Não foi possível recuperar avaliações pendentes:", ratingsError);
+              } else {
+                const ratedTicketIds = new Set((ratings ?? []).map((rating: { ticket_id: string }) => rating.ticket_id));
+                const pendingRating = recentClosed.find((ticket) => !ratedTicketIds.has(ticket.id));
+                if (pendingRating) await finishTicketForCustomer(pendingRating.id);
+              }
+            }
+          }
         }
       } catch (error) {
         console.error(error);
