@@ -39,10 +39,9 @@ export default function SupportAssistantWidget() {
 
     const mensagens = (data ?? []) as Msg[];
     setMsgs(mensagens);
-    if (!mensagens.length) return;
 
     // O Admin resolve support_tickets; esta consulta identifica se o chat da IA
-    // está ligado a um ticket encerrado, sem depender do estado local do navegador.
+    // está ligado a um ticket encerrado, mesmo após as mensagens já terem sido arquivadas.
     const { data: closedTicketId, error: closeError } = await supabase.rpc("get_my_closed_support_ticket_for_rating");
     if (closeError) {
       console.error("Não foi possível verificar o encerramento do atendimento:", closeError);
