@@ -193,26 +193,6 @@ async function buscarAjuda(admin: SupabaseClient, consulta: string) {
   };
 }
 
-async function ensureSupportInboxTicket(admin: SupabaseClient, userId: string) {
-  const { data: link, error: linkError } = await admin.from("support_ai_ticket_links")
-    .select("ticket_id").eq("user_id", userId).eq("archived", false)
-    .order("created_at", { ascending: false }).limit(1).maybeSingle();
-  if (linkError) throw linkError;
-  if (link?.ticket_id) {
-    const { data: existing, error: ticketError } = await admin.from("support_tickets")
-      .select("id,status").eq("id", link.ticket_id).maybeSingle();
-    if (ticketError) throw ticketError;
-    if (existing?.status === "open") return String(existing.id);
-  }
-  const { data: ticket, error: createError } = await admin.from("support_tickets")
-    .insert({ user_id: userId, status: "open" }).select("id").single();
-  if (createError || !ticket) throw createError ?? new Error("Não foi possível abrir o ticket do Cloud Suporte.");
-  const { error: mapError } = await admin.from("support_ai_ticket_links")
-    .insert({ user_id: userId, ticket_id: ticket.id });
-  if (mapError) throw mapError;
-  return String(ticket.id);
-}
-
 async function escalar(admin: SupabaseClient, userId: string, motivo: string, resumo: string, diag: unknown) {
   const { data: aberto } = await admin.from("support_escalations").select("id")
     .eq("user_id", userId).neq("status", "resolvido").maybeSingle();
@@ -223,14 +203,6 @@ async function escalar(admin: SupabaseClient, userId: string, motivo: string, re
     }).eq("id", aberto.id);
   } else {
     await admin.from("support_escalations").insert({ user_id: userId, reason: motivo, summary: resumo, ml_diagnostic: diag ?? null });
-  }
-  const { data: link } = await admin.from("support_ai_ticket_links").select("ticket_id")
-    .eq("user_id", userId).eq("archived", false).order("created_at", { ascending: false }).limit(1).maybeSingle();
-  if (link?.ticket_id) {
-    const { error: ticketError } = await admin.from("support_tickets").update({
-      needs_human: true, needs_human_reason: motivo, needs_human_at: new Date().toISOString(),
-    }).eq("id", link.ticket_id);
-    if (ticketError) throw ticketError;
   }
   return { ok: true };
 }
@@ -303,12 +275,10 @@ Deno.serve(async (req) => {
     const navigationReply = supportNavigationReply(message);
     if (!GEMINI_API_KEY && !navigationReply) return json({ error: "Assistente ainda não configurado." }, 503);
 
-    await ensureSupportInboxTicket(admin, userId);
     const desde = new Date(Date.now() - 86400_000).toISOString();
     const { count } = await admin.from("support_ai_messages").select("id", { count: "exact", head: true })
       .eq("user_id", userId).eq("role", "user").gte("created_at", desde);
     if ((count ?? 0) >= LIMITE_DIARIO) {
-      await admin.from("support_ai_messages").insert({ user_id: userId, role: "user", content: message });
       await escalar(admin, userId, "limite_diario", "Usuário atingiu o limite diário de mensagens do assistente.", null);
       return json({ reply: `Você já conversou bastante comigo hoje. Pedi para alguém da equipe continuar com você por aqui. ${HORARIOS_ATENDIMENTO}` });
     }
