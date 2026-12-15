@@ -618,12 +618,6 @@ const LegacyStoresTab = () => (
 );
 
 /* ══ Integrations ════════════════════════════════════════ */
-const formatProjectDate = (value: string) =>
-  new Date(value).toLocaleDateString("pt-BR", { day: "2-digit", month: "short", year: "numeric" });
-
-/* Os projetos (lojas completas e páginas de venda) moram no Supabase, em
-   user_projects. Antes esta aba lia uma lista do localStorage escrita pelo
-   onboarding, então quem criava página com IA continuava vendo "nenhuma loja". */
 type Integration = { platform: string; label: string; connected: boolean; loading?: boolean; comingSoon?: boolean };
 
 const IntegrationsTab = () => {
