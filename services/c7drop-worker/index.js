@@ -118,4 +118,5 @@ async function processQueue() {
 if (!SUPABASE_URL || !WORKER_TOKEN) { console.error("SUPABASE_URL and DROPSHIP_WORKER_TOKEN are required"); process.exit(1); }
 await heartbeat("starting");
 await processQueue();
-setInterval(processQueue, POLL_MS);
+server.close();
+process.exit(lastError ? 1 : 0);
