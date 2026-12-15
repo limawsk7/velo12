@@ -110,8 +110,9 @@ const SupportFloatingWidget = () => {
     [selectedTicketId, tickets],
   );
   const finishTicketForCustomer = async (ticketId: string) => {
-    if (handledClosedTickets.current.has(ticketId)) return;
-    handledClosedTickets.current.add(ticketId);
+    if (!ticketId) return;
+
+    // Fecha a conversa na interface imediatamente, sem esperar consulta ou realtime.
     setActiveSupportTicketId(null);
     setSelectedTicketId(null);
     setMessages([]);
@@ -122,16 +123,29 @@ const SupportFloatingWidget = () => {
     setComposingNewConversation(false);
     setTab("home");
 
-    // Solicita avaliação uma única vez por atendimento.
-    const { data: existingRating } = await db
-      .from("support_ticket_ratings")
-      .select("id")
-      .eq("ticket_id", ticketId)
-      .maybeSingle();
-    if (!existingRating) {
+    // Mostra a avaliação primeiro. A consulta ao banco só verifica se ela já foi enviada.
+    if (!handledClosedTickets.current.has(ticketId)) {
+      handledClosedTickets.current.add(ticketId);
       setRatingStars(0);
       setRatingComment("");
       setRatingTicketId(ticketId);
+
+      try {
+        const { data: existingRating, error } = await db
+          .from("support_ticket_ratings")
+          .select("id")
+          .eq("ticket_id", ticketId)
+          .maybeSingle();
+
+        if (error) {
+          console.error("Não foi possível verificar a avaliação existente:", error);
+          return;
+        }
+        if (existingRating) setRatingTicketId((current) => current === ticketId ? null : current);
+      } catch (error) {
+        // Mantém a janela visível: falha na consulta não pode impedir a avaliação.
+        console.error("Falha ao verificar avaliação do atendimento:", error);
+      }
     }
   };
 
