@@ -97,6 +97,10 @@ const SupportFloatingWidget = () => {
   const [composingNewConversation, setComposingNewConversation] = useState(false);
   const [creatingTicket, setCreatingTicket] = useState(false);
   const [helpQuery, setHelpQuery] = useState("");
+  const [ratingTicketId, setRatingTicketId] = useState<string | null>(null);
+  const [ratingStars, setRatingStars] = useState(0);
+  const [ratingComment, setRatingComment] = useState("");
+  const [savingRating, setSavingRating] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
 
   const openTickets = useMemo(() => tickets.filter((ticket) => ticket.status === "open"), [tickets]);
@@ -104,11 +108,7 @@ const SupportFloatingWidget = () => {
     () => tickets.find((ticket) => ticket.id === selectedTicketId) ?? null,
     [selectedTicketId, tickets],
   );
-  useEffect(() => {
-    if (!selectedTicket || selectedTicket.status !== "closed" || selectedTicketId !== selectedTicket.id) return;
-
-    // A conversa foi encerrada pela IA ou pela equipe no Admin.
-    // Limpa a seleção local e retorna imediatamente à tela para abrir um novo chamado.
+  const finishTicketForCustomer = async (ticketId: string) => {
     setActiveSupportTicketId(null);
     setSelectedTicketId(null);
     setMessages([]);
@@ -118,6 +118,23 @@ const SupportFloatingWidget = () => {
     setNewConversationImage(null);
     setComposingNewConversation(false);
     setTab("home");
+
+    // Solicita avaliação uma única vez por atendimento.
+    const { data: existingRating } = await db
+      .from("support_ticket_ratings")
+      .select("id")
+      .eq("ticket_id", ticketId)
+      .maybeSingle();
+    if (!existingRating) {
+      setRatingStars(0);
+      setRatingComment("");
+      setRatingTicketId(ticketId);
+    }
+  };
+
+  useEffect(() => {
+    if (!selectedTicket || selectedTicket.status !== "closed" || selectedTicketId !== selectedTicket.id) return;
+    void finishTicketForCustomer(selectedTicket.id);
   }, [selectedTicket, selectedTicketId]);
 
   const assistantIsReplying = useMemo(() => {
@@ -138,8 +155,8 @@ const SupportFloatingWidget = () => {
 
     let active = true;
 
-    const loadTickets = async () => {
-      setTicketsLoading(true);
+    const loadTickets = async (showLoading = false) => {
+      if (showLoading) setTicketsLoading(true);
       try {
         const { data, error } = await db
           .from("support_tickets")
@@ -151,23 +168,27 @@ const SupportFloatingWidget = () => {
         if (error) throw error;
         const nextTickets = (data ?? []) as SupportTicket[];
         setTickets(nextTickets);
-        setSelectedTicketId((current) => {
-          if (current && nextTickets.some((ticket) => ticket.id === current)) return current;
+        const currentTicketId = selectedTicketId ?? readActiveSupportTicketId();
+        const currentTicket = currentTicketId ? nextTickets.find((ticket) => ticket.id === currentTicketId) : null;
+        if (currentTicket?.status === "closed") {
+          await finishTicketForCustomer(currentTicket.id);
+        } else if (currentTicket?.status === "open") {
+          setSelectedTicketId(currentTicket.id);
+        } else {
           const activeTicketId = readActiveSupportTicketId();
           const activeTicket = nextTickets.find((ticket) => ticket.id === activeTicketId && ticket.status === "open");
-          if (activeTicket) return activeTicket.id;
-          if (activeTicketId) setActiveSupportTicketId(null);
-          return null;
-        });
+          setSelectedTicketId(activeTicket?.id ?? null);
+          if (activeTicketId && !activeTicket) setActiveSupportTicketId(null);
+        }
       } catch (error) {
         console.error(error);
         if (active) toast.error("Não foi possível carregar seus tickets.");
       } finally {
-        if (active) setTicketsLoading(false);
+        if (active && showLoading) setTicketsLoading(false);
       }
     };
 
-    void loadTickets();
+    void loadTickets(true);
 
     const channel = supabase
       .channel(`support-widget:${user.id}`)
@@ -179,15 +200,23 @@ const SupportFloatingWidget = () => {
           table: "support_tickets",
           filter: `user_id=eq.${user.id}`,
         },
-        () => void loadTickets(),
+        (payload) => {
+          const changed = payload.new as SupportTicket;
+          if (changed?.status === "closed" && changed.id === (selectedTicketId ?? readActiveSupportTicketId())) {
+            void finishTicketForCustomer(changed.id);
+          }
+          void loadTickets();
+        },
       )
       .subscribe();
 
+    const poll = window.setInterval(() => void loadTickets(), 2500);
     return () => {
       active = false;
+      window.clearInterval(poll);
       void supabase.removeChannel(channel);
     };
-  }, [open, user?.id]);
+  }, [open, user?.id, selectedTicketId]);
 
   useEffect(() => {
     const abrir = () => setOpen(true);
@@ -272,7 +301,7 @@ const SupportFloatingWidget = () => {
           const updatedTicket = payload.new as SupportTicket;
           setTickets((current) => current.map((ticket) => (ticket.id === updatedTicket.id ? updatedTicket : ticket)));
           if (updatedTicket.status === "closed") {
-            setActiveSupportTicketId(null);
+            void finishTicketForCustomer(updatedTicket.id);
           }
         },
       )
@@ -383,6 +412,27 @@ const SupportFloatingWidget = () => {
       setReply(text);
     } finally {
       setSendingReply(false);
+    }
+  };
+
+  const submitSupportRating = async () => {
+    if (!user?.id || !ratingTicketId || ratingStars < 1 || savingRating) return;
+    setSavingRating(true);
+    try {
+      const { error } = await db.from("support_ticket_ratings").insert({
+        ticket_id: ratingTicketId,
+        user_id: user.id,
+        rating: ratingStars,
+        comment: ratingComment.trim() || null,
+      });
+      if (error) throw error;
+      setRatingTicketId(null);
+      toast.success("Obrigado por avaliar nosso atendimento!");
+    } catch (error) {
+      console.error(error);
+      toast.error("Não foi possível salvar sua avaliação. Tente novamente.");
+    } finally {
+      setSavingRating(false);
     }
   };
 
@@ -558,6 +608,30 @@ const SupportFloatingWidget = () => {
                 </motion.div>
               </AnimatePresence>
             </div>
+
+            {ratingTicketId && (
+              <div className="absolute inset-0 z-20 flex items-center justify-center bg-slate-950/65 p-5">
+                <div className="w-full max-w-[340px] rounded-2xl bg-white p-5 text-center shadow-2xl">
+                  <div className="mx-auto mb-3 grid h-11 w-11 place-items-center rounded-full bg-blue-50 text-blue-600">
+                    <Headset size={22} />
+                  </div>
+                  <h3 className="text-lg font-bold text-slate-900">Atendimento encerrado</h3>
+                  <p className="mt-2 text-sm leading-5 text-slate-600">Como você avalia o atendimento que recebeu?</p>
+                  <div className="mt-5 flex justify-center gap-2" role="radiogroup" aria-label="Avaliação de 1 a 5 estrelas">
+                    {[1, 2, 3, 4, 5].map((star) => (
+                      <button key={star} type="button" onClick={() => setRatingStars(star)} aria-label={`${star} estrelas`} aria-pressed={ratingStars === star} className={`rounded-lg p-1 transition ${ratingStars >= star ? "text-amber-400" : "text-slate-300"}`}>
+                        <span className="text-[32px] leading-none">★</span>
+                      </button>
+                    ))}
+                  </div>
+                  <textarea value={ratingComment} onChange={(event) => setRatingComment(event.target.value)} placeholder="Quer deixar um comentário? (opcional)" rows={3} className="mt-4 w-full resize-none rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-800 outline-none focus:border-blue-500" />
+                  <button type="button" onClick={submitSupportRating} disabled={ratingStars === 0 || savingRating} className="mt-4 h-11 w-full rounded-xl bg-blue-600 text-sm font-bold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50">
+                    {savingRating ? "Enviando..." : "Enviar avaliação"}
+                  </button>
+                  <button type="button" onClick={() => setRatingTicketId(null)} className="mt-3 text-xs font-semibold text-slate-500 hover:text-slate-800">Agora não</button>
+                </div>
+              </div>
+            )}
 
             <nav className="grid shrink-0 grid-cols-3 border-t border-black/[0.06] bg-white px-3 py-2">
               <WidgetNavButton tab="home" label="Início" icon={Home} active={tab === "home"} onClick={setTab} />
