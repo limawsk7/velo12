@@ -107,7 +107,7 @@ begin
   on conflict(escalation_id) do nothing;
  else
   update public.support_tickets set status=case when new.status='resolvido' then 'closed' else 'open' end,
-   needs_human=(new.status<>'resolvido'),needs_human_reason=v_reason,
+   needs_human=(new.status='aberto'),needs_human_reason=v_reason,
    subject=left(coalesce(nullif(new.summary,''),v_reason),180),updated_at=now() where id=v_ticket_id;
  end if;
  insert into public.support_messages(ticket_id,user_id,message,sender,created_at,source_ai_message_id)
