@@ -39,6 +39,7 @@ export type AtlasQuota = {
   usadas: number;
   restantes: number | null;
   permitido: boolean;
+  indisponivel?: boolean;
 };
 
 /** Brasília não tem mais horário de verão: UTC-3 fixo. */
@@ -64,30 +65,33 @@ const inicioDoDiaBrasilia = () => {
 const normalizarPlano = (valor: unknown): string => normalizePlanKey(valor);
 
 /**
- * Estado da cota do usuário agora.
- *
- * Nunca lança: se o banco não responder, libera a conversa. Bloquear alguém por
- * causa de uma falha nossa de leitura é o pior dos dois erros possíveis.
+ * Estado da cota do usuário agora. Se não for possível validar o plano ou uso,
+ * bloqueia temporariamente a chamada paga em vez de liberar consumo sem controle.
  */
 export const checarQuotaAtlas = async (supabase: Client, userId: string): Promise<AtlasQuota> => {
-  const liberado = (plano = "gratis"): AtlasQuota => ({
+  const indisponivel = (plano = "gratis"): AtlasQuota => ({
     plano,
     limite: ATLAS_QUOTAS[plano] ?? null,
     usadas: 0,
-    restantes: ATLAS_QUOTAS[plano] ?? null,
-    permitido: true,
+    restantes: 0,
+    permitido: false,
+    indisponivel: true,
   });
 
-  if (!supabase) return liberado();
+  if (!supabase) return indisponivel();
 
   try {
-    const { data: perfil } = await supabase
+    const { data: perfil, error: perfilError } = await supabase
       .from("profiles")
       .select("plano")
       .eq("user_id", userId)
       .maybeSingle();
+    if (perfilError || !perfil) {
+      console.error("atlas plano não pôde ser confirmado", perfilError?.message);
+      return indisponivel();
+    }
 
-    const plano = normalizarPlano((perfil as { plano?: unknown } | null)?.plano);
+    const plano = normalizarPlano((perfil as { plano?: unknown }).plano);
     const limite = ATLAS_QUOTAS[plano] ?? null;
 
     const { count, error } = await supabase
@@ -100,7 +104,7 @@ export const checarQuotaAtlas = async (supabase: Client, userId: string): Promis
 
     if (error) {
       console.error("atlas quota leitura falhou", error.message);
-      return liberado(plano);
+      return indisponivel(plano);
     }
 
     const usadas = count ?? 0;
@@ -121,11 +125,13 @@ export const checarQuotaAtlas = async (supabase: Client, userId: string): Promis
     };
   } catch (e) {
     console.error("atlas quota falhou", e);
-    return liberado();
+    return indisponivel();
   }
 };
 
 export const mensagemDeQuotaEsgotada = (quota: AtlasQuota) =>
-  quota.plano === "gratis"
+  quota.indisponivel
+    ? "Não foi possível confirmar seu plano e o limite do Atlas agora. Por segurança, tente novamente em instantes."
+    : quota.plano === "gratis"
     ? `Você já usou as ${quota.limite} mensagens de hoje com o Atlas. 😄\n\nElas voltam amanhã. Se quiser conversar sem esse limite apertado, os planos pagos liberam bem mais mensagens por dia.`
     : `Você chegou ao limite de ${quota.limite} mensagens do Atlas por hoje no plano ${quota.plano}. Elas voltam amanhã.\n\nSe precisa conversar mais, o plano superior amplia esse limite — enquanto isso dá para seguir publicando e acompanhando seus anúncios normalmente.`;
