@@ -46,7 +46,7 @@ async function loadUsers(adminClient: ReturnType<typeof createClient>) {
   }
 
   const [profilesRes, integrationsRes, ordersRes, sessionsRes] = await Promise.all([
-    adminClient.from("profiles").select("id,user_id,display_name,email,avatar_url,plano,created_at"),
+    adminClient.from("profiles").select("id,user_id,display_name,email,avatar_url,plano,plano_expires_at,plano_source,created_at"),
     adminClient.from("user_integrations").select("user_id,platform").eq("platform", "mercadolivre"),
     adminClient.from("orders").select("user_id"),
     adminClient.from("user_sessions").select("user_id,last_seen_at").order("last_seen_at", { ascending: false }),
@@ -69,15 +69,25 @@ async function loadUsers(adminClient: ReturnType<typeof createClient>) {
 
   return authUsers.map((authUser) => {
     const profile = profiles.get(authUser.id);
-    const plan = profile?.plano ?? "gratis";
-    const segment = plan === "gratis" ? "sem_plano" : "ativos";
+    const expiresAt = profile?.plano_expires_at ?? null;
+    const expiresTime = expiresAt ? new Date(expiresAt).getTime() : null;
+    const expiredCakto = profile?.plano_source === "cakto" && expiresTime !== null && expiresTime <= Date.now();
+    const plan = expiredCakto ? "gratis" : profile?.plano ?? "gratis";
+    const segment = expiredCakto
+      ? "vencida"
+      : plan === "gratis"
+        ? "sem_plano"
+        : expiresTime !== null && expiresTime - Date.now() <= 7 * 86400000
+          ? "risco"
+          : "ativos";
     return {
       user_id: authUser.id,
       name: profile?.display_name ?? authUser.user_metadata?.full_name ?? authUser.user_metadata?.name ?? authUser.email ?? null,
       email: authUser.email ?? profile?.email ?? null,
       avatar_url: profile?.avatar_url ?? authUser.user_metadata?.avatar_url ?? null,
       plan,
-      subscription_status: plan === "gratis" ? "inactive" : "active",
+      subscription_status: expiredCakto ? "expired" : plan === "gratis" ? "inactive" : "active",
+      plan_expires_at: expiresAt,
       segment,
       created_at: authUser.created_at || profile?.created_at || new Date().toISOString(),
       ml_connected: mlUsers.has(authUser.id),
@@ -144,6 +154,8 @@ Deno.serve(async (req: Request) => {
         email,
         display_name: name,
         plano: plan,
+        plano_expires_at: null,
+        plano_source: "admin",
       }, { onConflict: "user_id" });
 
       if (profileError) {
