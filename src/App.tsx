@@ -112,6 +112,7 @@ const ChatFornecedoresPage = lazy(() => import("./pages/dashboard/ChatFornecedor
 const DocumentacaoComunidadePage = lazy(() => import("./pages/dashboard/DocumentacaoComunidadePage"));
 const SugestoesPage = lazy(() => import("./pages/dashboard/SugestoesPage"));
 const DashboardHomePage = lazy(() => import("./pages/dashboard/DashboardHomePage"));
+const NotesPage = lazy(() => import("./pages/dashboard/NotesPage"));
 const SalesDashboardPage = lazy(() => import("./pages/dashboard/SalesDashboardPage"));
 const AtlasChatPage = lazy(() => import("./pages/dashboard/AtlasChatPage"));
 const IntegracoesPage = lazy(() => import("./pages/dashboard/IntegracoesPage"));
@@ -430,6 +431,7 @@ const App = () => (
                 <Route path="ajuda/:categorySlug/:articleSlug" element={<HelpCenterDashboardPage />} />
                 <Route path="sugestoes" element={<SugestoesPage />} />
                 <Route path="minha-loja" element={<StoreProjectsPage />} />
+                <Route path="notas" element={<NotesPage />} />
               </Route>
               <Route path="/colecoes" element={<DashboardShell />}>
                 <Route index element={<DashboardHomePage />} />
