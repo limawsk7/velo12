@@ -1,9 +1,9 @@
 export type VeloPaidPlanId = "base" | "pro" | "business";
 
 export const VELO_PLAN_PRICES: Record<VeloPaidPlanId, { monthly: number; annual: number; lifetime: number; compareAt: number }> = {
-  base: { monthly: 39.9, annual: 430.92, lifetime: 89.9, compareAt: 107.88 },
-  pro: { monthly: 79.8, annual: 861.84, lifetime: 179.8, compareAt: 215.76 },
-  business: { monthly: 189.9, annual: 2278.8, lifetime: 427.9, compareAt: 513.48 },
+  base: { monthly: 97, annual: 97, lifetime: 97, compareAt: 97 },
+  pro: { monthly: 149.9, annual: 149.9, lifetime: 149.9, compareAt: 149.9 },
+  business: { monthly: 297, annual: 297, lifetime: 297, compareAt: 297 },
 };
 
 export const billingCycleForPlan = (_plan: string): "monthly" => "monthly";
