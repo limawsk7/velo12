@@ -3186,6 +3186,8 @@ export type Database = {
           pix_key?: string | null
           pix_key_type?: string | null
           plano?: string | null
+          plano_expires_at?: string | null
+          plano_source?: string
           refund_cooldown_until?: string | null
           signup_source?: string | null
           store_name?: string | null
