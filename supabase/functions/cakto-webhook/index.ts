@@ -3,7 +3,11 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_ROLE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-const CAKTO_SECRET = Deno.env.get("CAKTO_WEBHOOK_SECRET") ?? "";
+const CAKTO_SECRET =
+  Deno.env.get("CAKTO_WEBHOOK_SECRET") ??
+  Deno.env.get("CAKTO_SECRET") ??
+  Deno.env.get("CAKTO_WEBHOOK_TOKEN") ??
+  "";
 const RESEND_API_KEY = Deno.env.get("RESEND_API_KEY") ?? "";
 const RESEND_FROM = Deno.env.get("RESEND_FROM") ?? "";
 const APP_URL = "https://velo-web-production-10c44cdf.up.railway.app";
