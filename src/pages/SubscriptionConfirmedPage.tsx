@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { CheckCircle2, Loader2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
@@ -9,85 +9,115 @@ const PLAN_LABEL: Record<string, string> = {
   base: "Base",
   pro: "Pro",
   business: "Business",
+  go: "Go",
 };
 
-/** Página de retorno do checkout: aguarda o webhook da ValidaPay ativar a assinatura. */
 const SubscriptionConfirmedPage = () => {
   const [params] = useSearchParams();
-  const { user } = useAuth();
-  const plan = (params.get("plan") ?? "").toLowerCase();
-  const requestedLifetime = params.get("cycle") === "lifetime";
-  const [status, setStatus] = useState<"aguardando" | "ativo">("aguardando");
+  const navigate = useNavigate();
+  const { user, loading: authLoading } = useAuth();
+  const requestedPlan = (params.get("plan") ?? "").toLowerCase();
+  const [status, setStatus] = useState<"aguardando" | "ativo" | "ativar">("aguardando");
   const [isLifetime, setIsLifetime] = useState(false);
+  const [accessUntil, setAccessUntil] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!user) return;
-    let active = true;
+    if (authLoading) return;
+    if (!user) {
+      // Compras Cakto não exigem cadastro antes do pagamento.
+      // Quem ainda não tem sessão precisa criar a senha em /ativar.
+      navigate("/ativar", { replace: true });
+      return;
+    }
+
+    let cancelled = false;
+    let timeoutId: number | undefined;
     let tries = 0;
 
-    const check = async () => {
-      const { data } = await supabase
-        .from("subscriptions")
-        .select("status, plan, purchase_kind")
+    const checkPlan = async () => {
+      const { data, error } = await supabase
+        .from("profiles")
+        .select("plano, plano_expires_at, plano_source")
         .eq("user_id", user.id)
-        .eq("status", "active")
-        .order("created_at", { ascending: false })
-        .limit(1)
         .maybeSingle();
-      if (!active) return;
-      if (data?.status === "active" && (!plan || data.plan === plan) && (!requestedLifetime || data.purchase_kind === "lifetime")) {
-        setIsLifetime(data.purchase_kind === "lifetime");
+
+      if (cancelled) return;
+
+      const plan = String(data?.plano ?? "gratis").toLowerCase();
+      const expiresAt = data?.plano_expires_at ?? null;
+      const expiryTime = expiresAt ? new Date(expiresAt).getTime() : null;
+      const active =
+        !error &&
+        ["base", "pro", "business", "go"].includes(plan) &&
+        (expiryTime === null || (Number.isFinite(expiryTime) && expiryTime > Date.now())) &&
+        (!requestedPlan || plan === requestedPlan);
+
+      if (active) {
+        setIsLifetime(plan === "business" || (expiryTime === null && data?.plano_source === "admin"));
+        setAccessUntil(expiresAt);
         setStatus("ativo");
         return;
       }
 
-      // Rede de segurança: se o webhook da ValidaPay atrasar, confirmamos o
-      // pagamento direto no gateway em vez de esperar o cron de reconciliação.
-      try {
-        const { data: verified } = await supabase.functions.invoke("subscription-sync-self", { body: { plan, purchase_kind: requestedLifetime ? "lifetime" : "recurring" } });
-        if (!active) return;
-        if (verified?.active) {
-          setIsLifetime(verified.lifetime === true);
-          setStatus("ativo");
-          return;
-        }
-      } catch {
-        // segue tentando no próximo ciclo
-      }
-
       tries += 1;
-      if (tries < 40) window.setTimeout(check, 3000);
+      if (tries < 40) {
+        timeoutId = window.setTimeout(checkPlan, 3000);
+      } else {
+        setStatus("ativar");
+      }
     };
 
-
-    check();
+    void checkPlan();
     return () => {
-      active = false;
+      cancelled = true;
+      if (timeoutId !== undefined) window.clearTimeout(timeoutId);
     };
-  }, [user, plan, requestedLifetime]);
+  }, [authLoading, user, navigate, requestedPlan]);
 
   return (
     <main className="flex min-h-screen items-center justify-center bg-background px-6">
       <div className="w-full max-w-[460px] rounded-2xl border border-border bg-card p-8 text-center shadow-sm">
         {status === "ativo" ? (
           <CheckCircle2 className="mx-auto h-12 w-12 text-success" aria-hidden />
-        ) : (
+        ) : status === "aguardando" ? (
           <Loader2 className="mx-auto h-12 w-12 animate-spin text-foreground" aria-hidden />
+        ) : (
+          <CheckCircle2 className="mx-auto h-12 w-12 text-success" aria-hidden />
         )}
         <h1 className="mt-5 text-[22px] font-bold text-foreground">
-          {status === "ativo" ? "Assinatura confirmada!" : "Confirmando seu pagamento..."}
+          {status === "ativo"
+            ? "Seu plano está ativo!"
+            : status === "ativar"
+              ? "Finalize a ativação da sua conta"
+              : "Confirmando seu pagamento..."}
         </h1>
         <p className="mt-2 text-[14px] leading-6 text-muted-foreground">
           {status === "ativo"
-            ? isLifetime ? `Seu plano ${PLAN_LABEL[plan] ?? ""} vitalício está ativo. Pagamento único, sem renovação.` : `Seu plano ${PLAN_LABEL[plan] ?? ""} já está ativo. Bom trabalho e boas vendas!`
-            : "Assim que o pagamento for compensado, seu plano é liberado automaticamente. Isso costuma levar poucos segundos."}
+            ? isLifetime
+              ? `Seu plano ${PLAN_LABEL[requestedPlan] ?? "Business"} está ativo sem vencimento.`
+              : `Seu plano ${PLAN_LABEL[requestedPlan] ?? "contratado"} está ativo${accessUntil ? ` até ${new Date(accessUntil).toLocaleDateString("pt-BR")}` : ""}.`
+            : status === "ativar"
+              ? "Se o pagamento já foi aprovado, use o mesmo e-mail da compra para criar sua senha e liberar o acesso."
+              : "Estamos aguardando a confirmação da compra pela Cakto. Isso costuma levar poucos segundos."}
         </p>
-        {status === "ativo" ? <PostPurchaseTutorial /> : <Link
-          to="/dashboard"
-          className="mt-6 inline-flex h-11 w-full items-center justify-center rounded-xl bg-[#0A0A0A] text-[14px] font-semibold text-white transition-opacity hover:opacity-90"
-        >
-          Ir para o painel
-        </Link>}
+        {status === "ativo" ? (
+          <>
+            <PostPurchaseTutorial />
+            <Link
+              to="/dashboard"
+              className="mt-6 inline-flex h-11 w-full items-center justify-center rounded-xl bg-[#0A0A0A] text-[14px] font-semibold text-white transition-opacity hover:opacity-90"
+            >
+              Ir para o painel
+            </Link>
+          </>
+        ) : status === "ativar" ? (
+          <Link
+            to="/ativar"
+            className="mt-6 inline-flex h-11 w-full items-center justify-center rounded-xl bg-[#0A0A0A] text-[14px] font-semibold text-white transition-opacity hover:opacity-90"
+          >
+            Ativar meu acesso
+          </Link>
+        ) : null}
       </div>
     </main>
   );
