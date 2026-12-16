@@ -958,6 +958,7 @@ Deno.serve(async (req) => {
         .select('id', { count: 'exact', head: true })
         .eq('user_id', user_id)
         .in('status', ['active', 'published'])
+        .eq('publication_origin', 'fornece_cloud')
 
       if (activePublicationsQuery.error) {
         console.error('[ml-publish] falha ao contar anúncios ativos:', activePublicationsQuery.error)
@@ -977,7 +978,8 @@ Deno.serve(async (req) => {
         .from('user_publications')
         .select('id', { count: 'exact', head: true })
         .eq('user_id', user_id)
-        .gte('created_at', startOfMonthISO())
+        .eq('publication_origin', 'fornece_cloud')
+        .gte('published_at', startOfMonthISO())
 
       if (monthlyQuery.error) {
         console.error('[ml-publish] falha ao contar publicações do mês:', monthlyQuery.error)
@@ -985,7 +987,7 @@ Deno.serve(async (req) => {
       }
       if ((monthlyQuery.count ?? 0) >= monthlyLimit) {
         return json({
-          error: `Você já publicou ${monthlyLimit} anúncios no Mercado Livre neste mês (limite do plano ${userPlan}). Faça upgrade para continuar publicando.`,
+          error: `Você atingiu o limite de ${monthlyLimit} publicações feitas pelo Fornece Cloud neste mês (plano ${userPlan}). Faça upgrade para continuar publicando.`,
         }, 403)
       }
     }
@@ -2474,6 +2476,7 @@ Deno.serve(async (req) => {
         }
         const linhas = irmaosPublicados.map((irmao) => ({
           user_id,
+          publication_origin: 'fornece_cloud',
           ml_item_id: irmao.ml_item_id,
           title,
           thumbnail: publicImages[0] || null,
@@ -2545,6 +2548,7 @@ Deno.serve(async (req) => {
     try {
       const insertRes = await supabase.from('user_publications').insert({
         user_id,
+        publication_origin: 'fornece_cloud',
         ml_item_id:         itemId,
         title,
         thumbnail:          publicImages[0] || null,
