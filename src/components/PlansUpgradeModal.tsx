@@ -677,7 +677,7 @@ const PlansUpgradeModal = ({ open, onClose, defaultPlan, trackingContext }: Moda
 
   if (!open) return null;
 
-  // Fluxo Velo v1: cria a sessão e segue direto para o checkout hospedado da ValidaPay.
+  // O cliente é enviado diretamente ao checkout oficial da Cakto.
   const handleChoose = async (planId: PlanId) => {
     if (checkingOutPlanId) return;
     const checkoutCycle = cycle;
@@ -808,7 +808,7 @@ const PlansUpgradeModal = ({ open, onClose, defaultPlan, trackingContext }: Moda
             <p className="mt-2 text-[14px] leading-5 text-[#8A8A86]">
               {sandboxPurchaseEnabled
                 ? "Sandbox ligado: escolha um plano de teste sem cobrança real."
-                : "Pagamento seguro via ValidaPay."}
+                : "Pagamento seguro pela Cakto."}
             </p>
           </div>
 
