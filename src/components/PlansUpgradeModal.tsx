@@ -31,7 +31,6 @@ import { createLocalSandboxSubscription } from "@/lib/localSandbox";
 import { Button } from "@/components/ui/button";
 import { VELO_PLAN_PRICES } from "@/lib/planPricing";
 import { trackMobileHomeEvent } from "@/lib/mobileHomeTracking";
-import { MonthlyRenewalNotice } from "@/components/MonthlyRenewalNotice";
 
 
 
@@ -423,9 +422,10 @@ const MobilePlansSheet = ({
 }) => {
   const plan = PLANS.find((item) => item.id === selectedPlanId) ?? PLANS[0];
   const highlights = MOBILE_HIGHLIGHTS[plan.id];
-  const price = cycle === "lifetime" ? plan.lifetime : plan.monthly;
+  const price = sandboxPurchaseEnabled && cycle === "lifetime" ? plan.lifetime : plan.monthly;
   const priceParts = splitBRL(price);
-  const originalPrice = cycle === "lifetime" ? formatBRL(VELO_PLAN_PRICES[plan.id].compareAt) : null;
+  const accessLabel = plan.id === "base" ? "15 dias de acesso" : plan.id === "pro" ? "30 dias de acesso" : "acesso vitalício";
+  const originalPrice = null;
   const nomeDoPlano = plan.name.replace("Plano ", "");
   const escolherPlano = (id: PlanId) => {
     setSelectedPlanId(id);
@@ -465,27 +465,29 @@ const MobilePlansSheet = ({
         })}
       </div>
 
-      <div className="mt-3 flex rounded-full bg-black/[0.06] p-[3px]">
-        {([
-          { id: "monthly" as BillingCycle, label: "Mensal" },
-          { id: "lifetime" as BillingCycle, label: "Vitalício" },
-        ]).map((opcao) => {
-          const ativo = cycle === opcao.id;
-          return (
-            <Button variant="ghost"
-              key={opcao.id}
-              type="button"
-              onClick={() => setCycle(opcao.id)}
-              aria-pressed={ativo}
-              className={`h-9 flex-1 rounded-full text-[13px] font-medium transition-colors ${
-                ativo ? "bg-white text-[#111111] shadow-[0_1px_2px_rgba(15,23,42,0.10)]" : "bg-transparent text-black/35"
-              }`}
-            >
-              {opcao.label}
-            </Button>
-          );
-        })}
-      </div>
+      {sandboxPurchaseEnabled && (
+        <div className="mt-3 flex rounded-full bg-black/[0.06] p-[3px]">
+          {([
+            { id: "monthly" as BillingCycle, label: "Período" },
+            { id: "lifetime" as BillingCycle, label: "Vitalício" },
+          ]).map((opcao) => {
+            const ativo = cycle === opcao.id;
+            return (
+              <Button variant="ghost"
+                key={opcao.id}
+                type="button"
+                onClick={() => setCycle(opcao.id)}
+                aria-pressed={ativo}
+                className={`h-9 flex-1 rounded-full text-[13px] font-medium transition-colors ${
+                  ativo ? "bg-white text-[#111111] shadow-[0_1px_2px_rgba(15,23,42,0.10)]" : "bg-transparent text-black/35"
+                }`}
+              >
+                {opcao.label}
+              </Button>
+            );
+          })}
+        </div>
+      )}
 
       <div className="relative mt-6">
         <div
@@ -569,13 +571,11 @@ const MobilePlansSheet = ({
                       {sandboxPurchaseEnabled ? ",00" : priceParts.cents}
                     </span>
                   </span>
-                  <span className="text-[15px] text-[#9AA0A8]">{cycle === "lifetime" ? "uma vez" : "/mês"}</span>
+                  <span className="text-[15px] text-[#9AA0A8]">{accessLabel}</span>
                 </div>
 
                 <p className="mt-2 text-[13px] font-medium text-[#2B6DE8]">
-                  {cycle === "lifetime"
-                    ? `Pagamento único de ${formatBRL(plan.lifetime)} · acesso vitalício`
-                    : "Cobrança mensal"}
+                  Pagamento único · {accessLabel}
                 </p>
 
                 <button
@@ -596,12 +596,12 @@ const MobilePlansSheet = ({
                   ) : (
                     <>
                       <Sparkle className="h-3.5 w-3.5" fill="currentColor" strokeWidth={0} />
-                      {sandboxPurchaseEnabled ? "Testar" : cycle === "lifetime" ? "Comprar vitalício" : "Assinar"} {nomeDoPlano}
+                      {sandboxPurchaseEnabled ? "Testar" : "Comprar"} {nomeDoPlano}
                     </>
                   )}
                 </button>
 
-                {!sandboxPurchaseEnabled && <MonthlyRenewalNotice cycle={cycle} />}
+
                 <p className="mt-6 text-[15px] font-semibold tracking-[-0.02em] text-[#111111]">Tudo do {highlights.from}, e:</p>
                 <ul className="mt-3.5 space-y-3.5">
                   {highlights.items.map((item) => {
@@ -618,9 +618,7 @@ const MobilePlansSheet = ({
                 <p className="mt-6 text-[12px] leading-relaxed text-[#9AA0A8]">
                   {sandboxPurchaseEnabled
                     ? "Sandbox ligado: este plano é ativado sem cobrança real."
-                    : cycle === "lifetime"
-                      ? "Pagamento único. Acesso vitalício, sem renovação."
-                      : "Cobrança mensal. Cancele quando quiser."}
+                    : `Pagamento único. ${accessLabel} após a confirmação.`}
                 </p>
               </>
             )}
@@ -702,12 +700,6 @@ const PlansUpgradeModal = ({ open, onClose, defaultPlan, trackingContext }: Moda
         return;
       }
 
-      const quote = await requestPlanUpgrade({ action: "quote", plan: planId, cycle: checkoutCycle });
-      if (quote.upgrade) {
-        setUpgrade(quote);
-        setCheckingOutPlanId(null);
-        return;
-      }
       const res = await startValidaPayCheckout(planId as VelloPlanId, checkoutCycle);
       if (res.ok) return;
       setCheckingOutPlanId(null);
@@ -820,42 +812,41 @@ const PlansUpgradeModal = ({ open, onClose, defaultPlan, trackingContext }: Moda
             </p>
           </div>
 
-          <div className="inline-flex rounded-full bg-black/[0.06] p-[3px]">
-            {([
-              { id: "monthly" as BillingCycle, label: "Mensal" },
-              { id: "lifetime" as BillingCycle, label: "Vitalício" },
-            ]).map((opcao) => {
-              const ativo = cycle === opcao.id;
-              return (
-                <Button variant="ghost"
-                  key={opcao.id}
-                  type="button"
-                  onClick={() => setCycle(opcao.id)}
-                  aria-pressed={ativo}
-                  className={`h-9 min-w-[104px] rounded-full px-4 text-[13px] font-semibold transition-colors ${
-                    ativo ? "bg-white text-[#111111] shadow-[0_1px_2px_rgba(15,23,42,0.10)]" : "text-black/40"
-                  }`}
-                >
-                  {opcao.label}
-                </Button>
-              );
-            })}
-          </div>
+          {sandboxPurchaseEnabled && (
+            <div className="inline-flex rounded-full bg-black/[0.06] p-[3px]">
+              {([
+                { id: "monthly" as BillingCycle, label: "Período" },
+                { id: "lifetime" as BillingCycle, label: "Vitalício" },
+              ]).map((opcao) => {
+                const ativo = cycle === opcao.id;
+                return (
+                  <Button variant="ghost"
+                    key={opcao.id}
+                    type="button"
+                    onClick={() => setCycle(opcao.id)}
+                    aria-pressed={ativo}
+                    className={`h-9 min-w-[104px] rounded-full px-4 text-[13px] font-semibold transition-colors ${
+                      ativo ? "bg-white text-[#111111] shadow-[0_1px_2px_rgba(15,23,42,0.10)]" : "text-black/40"
+                    }`}
+                  >
+                    {opcao.label}
+                  </Button>
+                );
+              })}
+            </div>
+          )}
         </div>
 
         <div className="mx-auto mt-5 grid max-w-[980px] items-stretch gap-5 lg:grid-cols-3">
           {loadingPlans ? [0, 1, 2].map(skeletonCard) : PLANS.map((originalPlan) => {
-            // No mensal, o lugar do Business mostra o Base vitalício, que leva para a aba Vitalício.
-            const isLifetimeTeaser = cycle === "monthly" && originalPlan.id === "business";
-            const basePlan = PLANS.find((item) => item.id === "base") ?? originalPlan;
-            const plan = isLifetimeTeaser
-              ? { ...basePlan, name: "Base Vitalício", ribbon: "Pague uma vez" }
-              : originalPlan;
-            const cardCycle: BillingCycle = isLifetimeTeaser ? "lifetime" : cycle;
+            const isLifetimeTeaser = false;
+            const plan = originalPlan;
+            const cardCycle: BillingCycle = sandboxPurchaseEnabled && cycle === "lifetime" ? "lifetime" : plan.id === "business" ? "lifetime" : "monthly";
             const price = cardCycle === "lifetime" ? plan.lifetime : plan.monthly;
             const priceParts = splitBRL(price);
-            const isHighlighted = !isLifetimeTeaser && (plan.id === defaultPlan || (!defaultPlan && plan.highlighted));
-            const choose = () => (isLifetimeTeaser ? setCycle("lifetime") : void handleChoose(plan.id));
+            const accessLabel = plan.id === "base" ? "15 dias de acesso" : plan.id === "pro" ? "30 dias de acesso" : "acesso vitalício";
+            const isHighlighted = plan.id === defaultPlan || (!defaultPlan && plan.highlighted);
+            const choose = () => void handleChoose(plan.id);
 
             return (
               <article
@@ -889,16 +880,16 @@ const PlansUpgradeModal = ({ open, onClose, defaultPlan, trackingContext }: Moda
                 <p className="sr-only">{plan.tagline}</p>
 
                 <div className="mt-6">
-                  {cardCycle === "lifetime" && !sandboxPurchaseEnabled && <p className="mb-2 text-sm text-muted-foreground"><s>{formatBRL(VELO_PLAN_PRICES[plan.id].compareAt)}</s> · Com desconto</p>}
+
                   <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1 font-['Manrope','Inter',ui-sans-serif,system-ui]">
                     <span className="text-[26px] font-bold leading-none tracking-[-0.02em] text-black">
                       {sandboxPurchaseEnabled ? "R$ 0" : priceParts.main}
                       <span className="text-[#9CA3AF]">{sandboxPurchaseEnabled ? ",00" : priceParts.cents}</span>
                     </span>
-                    <span className="text-[16px] font-medium tracking-[-0.01em] text-[#6B7280]">{cardCycle === "lifetime" ? "uma vez" : "/mês"}</span>
+                    <span className="text-[16px] font-medium tracking-[-0.01em] text-[#6B7280]">{accessLabel}</span>
                   </div>
                   <p className="mt-1.5 text-[12px] font-medium text-[#2563EB]">
-                    {cardCycle === "lifetime" ? `Pagamento único de ${formatBRL(plan.lifetime)} · acesso vitalício` : "Cobrança mensal"}
+                    Pagamento único · {accessLabel}
                   </p>
                 </div>
 
@@ -914,11 +905,11 @@ const PlansUpgradeModal = ({ open, onClose, defaultPlan, trackingContext }: Moda
                       {sandboxPurchaseEnabled ? "Ativando..." : "Redirecionando..."}
                     </span>
                   ) : (
-                    <>{isLifetimeTeaser ? "Ver planos vitalícios" : <>{sandboxPurchaseEnabled ? "Testar" : cycle === "lifetime" ? "Comprar vitalício" : "Assinar"} {plan.name.replace("Plano ", "")}</>}</>
+                    <>{sandboxPurchaseEnabled ? "Testar" : "Comprar"} {plan.name.replace("Plano ", "")}</>
                   )}
                 </PremiumActionButton>
 
-                {!sandboxPurchaseEnabled && <MonthlyRenewalNotice cycle={cardCycle} />}
+
                 <p className="mb-3 mt-6 border-t border-black/[0.08] pt-5 text-[14px] font-semibold text-black">O que está incluído:</p>
                 <ul className="space-y-2.5">
                   {plan.features.map((feature) => {
