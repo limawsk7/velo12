@@ -33,7 +33,8 @@ const safeEqual = (left: string, right: string) => {
 
 async function validSignature(raw: string, timestamp: string | null, signature: string | null) {
   if (!CAKTO_SECRET || !timestamp || !signature) return false;
-  const seconds = Number(timestamp);
+  const rawTimestamp = Number(timestamp);
+  const seconds = rawTimestamp > 1_000_000_000_000 ? rawTimestamp / 1000 : rawTimestamp;
   if (!Number.isFinite(seconds) || Math.abs(Date.now() / 1000 - seconds) > 300) return false;
 
   const key = await crypto.subtle.importKey(
@@ -122,7 +123,10 @@ Deno.serve(async (req) => {
     req.headers.get("X-Cakto-Timestamp"),
     req.headers.get("X-Cakto-Signature"),
   );
-  const legacySecret = safeEqual(String(payload?.secret ?? ""), CAKTO_SECRET);
+  const headerSecret = req.headers.get("X-Cakto-Secret") ?? req.headers.get("X-Webhook-Secret") ?? "";
+  const legacySecret =
+    safeEqual(String(payload?.secret ?? ""), CAKTO_SECRET) ||
+    safeEqual(headerSecret, CAKTO_SECRET);
   if (!signed && !legacySecret) return reply({ error: "Assinatura inválida ou expirada" }, 401);
 
   const event = String(payload?.event ?? "").toLowerCase();
@@ -209,8 +213,13 @@ Deno.serve(async (req) => {
 
   const email = String(sale?.customer?.email ?? sale?.customer_email ?? "").trim().toLowerCase();
   const status = String(sale?.status ?? "").toLowerCase();
-  const amount = Number(sale?.amount);
-  const cents = Number.isFinite(amount) ? Math.round(amount * 100) : 0;
+  const rawAmount = sale?.amount ?? sale?.amount_cents ?? sale?.total_amount ?? sale?.total;
+  const amount = typeof rawAmount === "string"
+    ? Number(rawAmount.replace(",", "."))
+    : Number(rawAmount);
+  const cents = Number.isFinite(amount)
+    ? Math.round(amount > 1000 ? amount : amount * 100)
+    : 0;
   const selected = PLANS[cents];
   const paymentMethod = String(
     sale?.paymentMethod ?? sale?.payment_method ?? sale?.payment_type ?? sale?.method ?? "Não informado",
