@@ -1794,3 +1794,18 @@ html, body, #root { background: #090B10 !important; color: #F3F4F6; }
 .dashboard-inter [data-velo-catalog-detail] aside {
   background: transparent !important;
 }
+
+
+/* Post-its: esta exceção vence as regras globais do tema escuro do dashboard. */
+.dashboard-inter textarea.note-postit-text {
+  color: #000000 !important;
+  -webkit-text-fill-color: #000000 !important;
+  font-weight: 700 !important;
+  color-scheme: light;
+}
+.dashboard-inter textarea.note-postit-text::placeholder {
+  color: rgba(0, 0, 0, 0.45) !important;
+  -webkit-text-fill-color: rgba(0, 0, 0, 0.45) !important;
+  font-weight: 400 !important;
+  opacity: 1;
+}
