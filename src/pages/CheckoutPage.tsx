@@ -37,39 +37,42 @@ const PLANS_DATA: Record<string, PlanData> = {
   base: {
     name: "Base",
     price: formatPlanPriceBRL(VELO_PLAN_PRICES.base.monthly),
-    description: "Pra quem quer começar a vender sem travar no operacional.",
+    description: "Para começar a organizar suas publicações.",
     features: [
-      "Importação automática de até 50 produtos por mês pro Mercado Livre",
-      "1 página de vendas gerada por IA por mês",
-      "Loja completa: não incluída neste plano",
-      "Acesso completo ao catálogo validado da Velo",
-      "Subdomínio grátis (seunome.velo.store)",
+      "Até 50 anúncios ativos e 50 publicações no Mercado Livre",
+      "1 marketplace conectado",
+      "1 página de vendas",
+      "20 imagens com IA por mês e 3 avatares",
+      "40 mensagens Atlas por dia",
+      "Catálogo validado e publicação individual",
     ],
   },
   pro: {
     name: "Pro",
     price: formatPlanPriceBRL(VELO_PLAN_PRICES.pro.monthly),
-    description: "Pra quem já vendeu e quer parar de fazer tudo na mão.",
+    description: "Mais capacidade, automação e ferramentas para crescer.",
     badge: "Mais escolhido",
     features: [
-      "Importação automática de até 200 produtos por mês pro Mercado Livre",
-      "5 páginas de vendas geradas por IA por mês",
-      "3 lojas completas geradas por IA — dá pra separar por nicho, se quiser",
-      "Domínio próprio grátis",
-      "Atualização automática de preço e estoque nos produtos publicados",
-      "Suporte prioritário",
+      "Até 300 anúncios ativos e 300 publicações no Mercado Livre",
+      "Publicação em lote e com variações",
+      "Sincronização automática de preço e estoque",
+      "Até 2 marketplaces, 3 lojas e 10 páginas de vendas",
+      "3 agentes IA e 3 automações",
+      "100 imagens, 10 vídeos e 10 avatares IA",
+      "150 mensagens Atlas por dia e suporte prioritário",
     ],
   },
   business: {
     name: "Business",
     price: formatPlanPriceBRL(VELO_PLAN_PRICES.business.monthly),
-    description: "Pra quem já vive disso e quer parar de contar produto.",
+    description: "A operação completa, sem limite de anúncios ou marketplaces.",
     badge: "Escala",
     features: [
-      "Importação ilimitada de produtos pro Mercado Livre",
-      "Páginas de vendas ilimitadas",
-      "Lojas completas ilimitadas",
-      "Domínio próprio grátis em todas as lojas",
+      "Anúncios e publicações ilimitados no Mercado Livre",
+      "Marketplaces, agentes IA, automações, páginas e lojas ilimitados",
+      "Publicação em lote, variações e sincronização automática",
+      "300 imagens, 30 vídeos e 30 avatares IA por mês",
+      "400 mensagens Atlas por dia",
       "Suporte prioritário com atendimento dedicado",
     ],
   },
@@ -114,7 +117,8 @@ const getDisplayPrice = (planId: string, billingCycle: BillingCycle) => {
 const getOriginalDisplayPrice = (planId: string, billingCycle: BillingCycle) => {
   if (billingCycle === "lifetime") {
     const entry = planId === "base" || planId === "pro" || planId === "business" ? VELO_PLAN_PRICES[planId] : null;
-    return entry ? formatBRL(entry.compareAt) : null;
+    const current = ANNUAL_PLAN_AMOUNTS[planId] ?? 0;
+    return entry && entry.compareAt > current ? formatBRL(entry.compareAt) : null;
   }
   const originalPrice = PLANS_DATA[planId]?.originalPrice;
   return originalPrice ?? null;
@@ -247,7 +251,7 @@ const CheckoutPage = () => {
     const n = parseBRL(brl);
     return formatBRL(n * (1 - referralDiscount / 100));
   };
-  const hasReferralDiscount = referralDiscount > 0;
+  const hasReferralDiscount = false;
   const originalCheckoutPrice = checkoutPrice;
   const finalCheckoutPrice = hasReferralDiscount ? applyReferral(checkoutPrice) : checkoutPrice;
 
@@ -1009,7 +1013,7 @@ const CheckoutPage = () => {
                       <Loader2 size={18} className="animate-spin" /> Processando...
                     </>
                   ) : (
-                    sandboxPurchaseEnabled ? "Ativar no Sandbox" : "Assinar"
+                    sandboxPurchaseEnabled ? "Ativar no Sandbox" : "Comprar"
                   )}
                 </button>
               </>
@@ -1019,7 +1023,7 @@ const CheckoutPage = () => {
 
         <p className="ml-auto mt-8 max-w-[390px] text-[13px] leading-5 text-[#777]">
           {sandboxPurchaseEnabled ? "Sandbox ligado: nenhuma cobrança real será criada. " : "Pagamento único, sem renovação automática. "}
-          Ao assinar, você concorda com os{" "}
+          Ao comprar, você concorda com os{" "}
           <Link to="/termos-de-servico" target="_blank" className="font-medium text-black underline underline-offset-2">
             Termos de Uso
           </Link>{" "}
