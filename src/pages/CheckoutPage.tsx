@@ -18,7 +18,6 @@ import { useSandboxMode } from "@/lib/sandboxMode";
 import { createLocalSandboxSubscription } from "@/lib/localSandbox";
 import { Button } from "@/components/ui/button";
 import { billingCycleForPlan, formatPlanPriceBRL, VELO_PLAN_PRICES } from "@/lib/planPricing";
-import { MonthlyRenewalNotice } from "@/components/MonthlyRenewalNotice";
 
 
 type PaymentMethod = "pix" | "credit_card";
@@ -145,16 +144,13 @@ const CheckoutPage = () => {
   const directPaymentStep = searchParams.get("step") === "payment";
   const [showPaymentStep, setShowPaymentStep] = useState(isTrial || skipSelect || directPaymentStep);
   const planId = selectedPlanId;
-  const [billingCycle, setBillingCycle] = useState<BillingCycle>(searchParams.get("cycle") === "lifetime" || searchParams.get("cycle") === "annual" ? "lifetime" : "monthly");
+  const [billingCycle, setBillingCycle] = useState<BillingCycle>(initialPlanId === "business" ? "lifetime" : "monthly");
   const plan = PLANS_DATA[planId];
   const recurringPrice = getDisplayPrice(planId, billingCycle);
-  const recurringCycleLabel = billingCycle === "lifetime" ? "vitalícia" : "mensal";
-  const recurringPeriodLabel = billingCycle === "lifetime" ? "uma vez" : "/ mês";
+  const accessLabel = planId === "base" ? "15 dias de acesso" : planId === "pro" ? "30 dias de acesso" : "acesso vitalício";
   const checkoutPrice = isTrial ? TRIAL_AMOUNT_BRL : recurringPrice;
-  const checkoutPeriodLabel = isTrial ? `por ${TRIAL_DAYS} dias` : billingCycle === "lifetime" ? "uma vez" : "por mês";
-  const checkoutDescription = isTrial
-    ? `Trial de ${TRIAL_DAYS} dias do plano Pro. Depois, sua assinatura continua automaticamente no plano Pro (R$79,80/mês).`
-    : `Assinatura ${recurringCycleLabel} do plano ${plan.name}`;
+  const checkoutPeriodLabel = isTrial ? `por ${TRIAL_DAYS} dias` : accessLabel;
+  const checkoutDescription = `Pagamento único do plano ${plan.name} · ${accessLabel}`;
 
   const [selectedMethod, setSelectedMethod] = useState<PaymentMethod>("credit_card");
   const [acceptTerms, setAcceptTerms] = useState(false);
@@ -268,17 +264,11 @@ const CheckoutPage = () => {
     );
   }, [billingCycle, isTrial, planId, session?.user?.id, showPaymentStep]);
 
-  // O pagamento acontece no checkout hospedado da ValidaPay (Pix + cartão em
-  // até 12x). Assim que o usuário escolhe o plano, redirecionamos direto para
-  // lá — não usamos mais o formulário de cartão local.
+  // O pagamento é concluído no checkout hospedado da Cakto, sem exigir cadastro
+  // prévio na plataforma. Depois da aprovação, o comprador ativa o acesso em /ativar.
   const redirectedRef = useRef(false);
   useEffect(() => {
     if (!showPaymentStep || redirectedRef.current) return;
-    if (!session) {
-      toast.error("Você precisa estar logado");
-      navigate("/login");
-      return;
-    }
     if (sandboxPurchaseEnabled) {
       setCheckingOutPlanId(null);
       return;
@@ -349,11 +339,6 @@ const CheckoutPage = () => {
   };
 
   const handleCheckout = async () => {
-    if (!session) {
-      toast.error("Você precisa estar logado");
-      navigate("/login");
-      return;
-    }
     if (!acceptTerms) {
       toast.error("Você precisa aceitar os Termos de Uso.");
       return;
@@ -604,13 +589,15 @@ const CheckoutPage = () => {
                   Escolha o plano que combina com você
                 </h1>
                 <p className="mt-1.5 text-[13px] leading-5 text-[#8A8A86]">
-                  Pagamento seguro via ValidaPay.
+                  Pagamento seguro pela Cakto · acesso liberado após a confirmação.
                 </p>
               </div>
-              <div className="flex gap-2" aria-label="Tipo de pagamento">
-                <Button variant={billingCycle === "monthly" ? "secondary" : "ghost"} aria-pressed={billingCycle === "monthly"} onClick={() => setBillingCycle("monthly")} disabled={checkingOutPlanId !== null}>Mensal</Button>
-                <Button variant={billingCycle === "lifetime" ? "secondary" : "ghost"} aria-pressed={billingCycle === "lifetime"} onClick={() => setBillingCycle("lifetime")} disabled={checkingOutPlanId !== null}>Vitalício</Button>
-              </div>
+              {sandboxPurchaseEnabled && (
+                <div className="flex gap-2" aria-label="Tipo de teste Sandbox">
+                  <Button variant={billingCycle === "monthly" ? "secondary" : "ghost"} aria-pressed={billingCycle === "monthly"} onClick={() => setBillingCycle("monthly")} disabled={checkingOutPlanId !== null}>Período</Button>
+                  <Button variant={billingCycle === "lifetime" ? "secondary" : "ghost"} aria-pressed={billingCycle === "lifetime"} onClick={() => setBillingCycle("lifetime")} disabled={checkingOutPlanId !== null}>Vitalício</Button>
+                </div>
+              )}
             </div>
 
 
@@ -626,8 +613,9 @@ const CheckoutPage = () => {
             <div className="mx-auto mt-7 grid max-w-6xl items-stretch gap-5 md:grid-cols-3">
               {plans.map(([id, currentPlan]) => {
                 const isSelected = id === selectedPlanId;
-                const cardCycle = billingCycle;
-                const rawDisplayPrice = getDisplayPrice(id, billingCycle);
+                const cardCycle: BillingCycle = sandboxPurchaseEnabled ? billingCycle : id === "business" ? "lifetime" : "monthly";
+                const accessLabel = id === "base" ? "15 dias de acesso" : id === "pro" ? "30 dias de acesso" : "acesso vitalício";
+                const rawDisplayPrice = getDisplayPrice(id, cardCycle);
                 const displayPrice = hasReferralDiscount ? applyReferral(rawDisplayPrice) : rawDisplayPrice;
                 const priceParts = splitPlanPrice(displayPrice);
                 const originalPrice = hasReferralDiscount ? rawDisplayPrice : getOriginalDisplayPrice(id, billingCycle);
@@ -691,11 +679,9 @@ const CheckoutPage = () => {
                           {priceParts.main}
                           <span className="text-[#A8A8A3]">{priceParts.cents}</span>
                         </span>
-                        <span className="pb-1.5 text-[14px] font-medium text-[#7A7A77]">{billingCycle === "lifetime" ? "uma vez" : "/mês"}</span>
+                        <span className="pb-1.5 text-[14px] font-medium text-[#7A7A77]">{accessLabel}</span>
                       </div>
-                      {cardCycle === "lifetime" ? (
-                        <p className="mt-1 text-[12px] font-medium text-[#2563EB]">Pagamento único · acesso vitalício</p>
-                      ) : null}
+                      <p className="mt-1 text-[12px] font-medium text-[#2563EB]">Pagamento único · {accessLabel}</p>
                     </div>
 
                     {/* CTA acima da lista de recursos. */}
@@ -711,11 +697,11 @@ const CheckoutPage = () => {
                           {sandboxPurchaseEnabled ? "Abrindo..." : "Redirecionando..."}
                         </span>
                       ) : (
-                        sandboxPurchaseEnabled ? `Testar ${currentPlan.name}` : billingCycle === "lifetime" ? `Comprar ${currentPlan.name} vitalício` : `Assinar ${currentPlan.name}`
+                        sandboxPurchaseEnabled ? `Testar ${currentPlan.name}` : `Comprar ${currentPlan.name}`
                       )}
                     </button>
 
-                    {!sandboxPurchaseEnabled && <MonthlyRenewalNotice cycle={cardCycle} />}
+
                     <p className="mb-3 mt-6 text-[13px] font-semibold text-black">O que está incluído:</p>
                     <ul className="space-y-2.5">
                       {currentPlan.features.map((feature) => (
@@ -940,7 +926,7 @@ const CheckoutPage = () => {
 
             <div className="mt-9 space-y-4 border-t border-black/10 pt-7 text-[15px]">
               <div className="flex items-center justify-between text-[#6F6F6A]">
-                <span>{billingCycle === "lifetime" ? "Acesso vitalício" : "Mensal assinatura"}</span>
+                <span>{checkoutPeriodLabel}</span>
                 <span>{originalCheckoutPrice}</span>
               </div>
               {hasReferralDiscount && (
@@ -1040,7 +1026,7 @@ const CheckoutPage = () => {
         </div>
 
         <p className="ml-auto mt-8 max-w-[390px] text-[13px] leading-5 text-[#777]">
-          {sandboxPurchaseEnabled ? "Sandbox ligado: nenhuma cobrança real será criada. " : billingCycle === "lifetime" ? "Pagamento único, sem renovação. " : ""}
+          {sandboxPurchaseEnabled ? "Sandbox ligado: nenhuma cobrança real será criada. " : "Pagamento único, sem renovação automática. "}
           Ao assinar, você concorda com os{" "}
           <Link to="/termos-de-servico" target="_blank" className="font-medium text-black underline underline-offset-2">
             Termos de Uso
