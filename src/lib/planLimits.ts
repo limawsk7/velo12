@@ -12,7 +12,7 @@ export type PlanUsage = {
 export type OperationalPlanLimits = {
   /** Anúncios ativos no Mercado Livre. */
   products: LimitValue;
-  /** Novas publicações no Mercado Livre por mês. */
+  /** Publicações feitas pelo Fornece Cloud por mês. */
   productsPerMonth: LimitValue;
   /** Publicar vários anúncios de uma vez. */
   bulkPublish: boolean;
