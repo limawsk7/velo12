@@ -6,7 +6,8 @@ export const VELO_PLAN_PRICES: Record<VeloPaidPlanId, { monthly: number; annual:
   business: { monthly: 297, annual: 297, lifetime: 297, compareAt: 297 },
 };
 
-export const billingCycleForPlan = (_plan: string): "monthly" => "monthly";
+export const billingCycleForPlan = (plan: string): "monthly" | "lifetime" =>
+  plan.toLowerCase() === "business" ? "lifetime" : "monthly";
 
 export const VELO_STARTING_MONTHLY_PRICE = Math.min(
   ...Object.values(VELO_PLAN_PRICES).map((plan) => plan.monthly),
