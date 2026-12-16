@@ -239,7 +239,7 @@ const NotesPage = () => {
                 onChange={(event) => updateNote(note.id, { text: event.target.value })}
                 onClick={(event) => event.stopPropagation()}
                 placeholder="Escreva aqui..."
-                className="min-h-0 flex-1 resize-none bg-transparent text-sm leading-relaxed text-slate-800 outline-none placeholder:text-slate-700/45"
+                className="min-h-0 flex-1 resize-none bg-transparent text-sm leading-relaxed text-black outline-none placeholder:text-black/45"
               />
             </div>
           ))}
