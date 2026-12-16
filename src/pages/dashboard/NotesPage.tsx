@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type PointerEvent } from "react";
 import { ArrowLeft, Check, Link2, Loader2, Plus, StickyNote, Trash2, Unlink, X } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
@@ -46,7 +46,7 @@ const NotesPage = () => {
     }
     let active = true;
     const loadBoard = async () => {
-      const { data, error: loadError } = await supabase
+      const { data, error: loadError } = await (supabase as any)
         .from("user_note_boards")
         .select("notes,connections")
         .eq("user_id", user.id)
@@ -69,7 +69,7 @@ const NotesPage = () => {
     if (!loaded || !user?.id || !isSupabaseEnabled) return;
     const timer = window.setTimeout(async () => {
       setSaving(true);
-      const { error: saveError } = await supabase.from("user_note_boards").upsert({
+      const { error: saveError } = await (supabase as any).from("user_note_boards").upsert({
         user_id: user.id,
         notes: notes as unknown as never,
         connections: connections as unknown as never,
@@ -128,7 +128,7 @@ const NotesPage = () => {
     setConnectMode(false);
   };
 
-  const startDrag = (event: React.PointerEvent<HTMLDivElement>, note: Note) => {
+  const startDrag = (event: PointerEvent<HTMLDivElement>, note: Note) => {
     if ((event.target as HTMLElement).closest("textarea,button")) return;
     const rect = boardRef.current?.getBoundingClientRect();
     if (!rect) return;
