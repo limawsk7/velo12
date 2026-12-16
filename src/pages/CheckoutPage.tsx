@@ -386,9 +386,7 @@ const CheckoutPage = () => {
     setCheckoutState("loading");
     const toastId = toast.loading("Abrindo checkout seguro...");
 
-    // Gateway atual da Velo: ValidaPay (Pix + cartão em até 12x) no checkout
-    // hospedado. O antigo mp-checkout ficou com token inválido e derrubava o
-    // pagamento antes mesmo de gerar a cobrança.
+      // Checkout hospedado oficial da Cakto.
     const validapay = await startValidaPayCheckout(
       planId as VelloPlanId,
       billingCycle === "lifetime" ? "lifetime" : "monthly",
@@ -488,15 +486,9 @@ const CheckoutPage = () => {
     }
   };
 
-  // Fluxo Velo v1: segue direto para o checkout hospedado da ValidaPay.
-  // A página de planos permanece visível enquanto o botão mostra o carregamento.
+  // O checkout da Cakto aceita a compra antes da criação da conta.
   const startCheckout = async (nextPlanId = selectedPlanId) => {
     setSelectedPlanId(nextPlanId);
-    if (!session) {
-      toast.error("Você precisa estar logado");
-      navigate("/login");
-      return;
-    }
     if (sandboxPurchaseEnabled) {
       setShowPaymentStep(true);
       return;
@@ -536,7 +528,7 @@ const CheckoutPage = () => {
   }
 
   // A página de planos fica sempre visível — mesmo durante o redirect para a
-  // ValidaPay — evitando qualquer tela branca intermediária.
+  // Cakto — evitando qualquer tela branca intermediária.
   {
     const plans = Object.entries(PLANS_DATA);
 
@@ -738,14 +730,14 @@ const CheckoutPage = () => {
                 )}
               </button>
             </div>
-            {!sandboxPurchaseEnabled && <MonthlyRenewalNotice cycle={billingCycle} />}
+            {!sandboxPurchaseEnabled && <p className="mt-2 text-[12px] text-[#777]">{checkoutPeriodLabel} · pagamento único</p>}
           </section>
         </div>
       </div>
     );
   }
 
-  // Etapa de pagamento: redirect direto para a ValidaPay, sem tela intermediária.
+  // Etapa de pagamento: redirect direto para a Cakto, sem tela intermediária.
   return null;
 
 
@@ -1006,7 +998,7 @@ const CheckoutPage = () => {
                   </label>
                 </div>
 
-                {!sandboxPurchaseEnabled && <MonthlyRenewalNotice cycle={billingCycle} />}
+                {!sandboxPurchaseEnabled && <p className="mt-2 text-[12px] text-[#777]">{checkoutPeriodLabel} · pagamento único</p>}
                 <button
                   onClick={handleCheckout}
                   disabled={checkoutState === "loading" || !acceptTerms || !acceptPrivacy}
