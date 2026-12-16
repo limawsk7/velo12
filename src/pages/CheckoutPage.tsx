@@ -17,7 +17,7 @@ import { isAdminEmail } from "@/lib/adminAccess";
 import { useSandboxMode } from "@/lib/sandboxMode";
 import { createLocalSandboxSubscription } from "@/lib/localSandbox";
 import { Button } from "@/components/ui/button";
-import { billingCycleForPlan, formatPlanPriceBRL, VELO_PLAN_PRICES } from "@/lib/planPricing";
+import { formatPlanPriceBRL, VELO_PLAN_PRICES } from "@/lib/planPricing";
 
 
 type PaymentMethod = "pix" | "credit_card";
