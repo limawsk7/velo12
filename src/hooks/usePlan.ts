@@ -44,7 +44,7 @@ export const usePlan = (): PlanState => {
       // não podem conceder um plano maior que o definido manualmente no Admin.
       const { data: profile, error: profileError } = await supabase
         .from("profiles")
-        .select("plano")
+        .select("plano, plano_expires_at, plano_source")
         .eq("user_id", user.id)
         .maybeSingle();
 
@@ -56,7 +56,14 @@ export const usePlan = (): PlanState => {
         return;
       }
 
-      const plan = NORMALIZE[String(profile?.plano ?? "gratis").toLowerCase()] ?? "gratis";
+      const storedPlan = NORMALIZE[String(profile?.plano ?? "gratis").toLowerCase()] ?? "gratis";
+      const expiresAt = profile?.plano_expires_at ? new Date(profile.plano_expires_at).getTime() : null;
+      const isExpiredCaktoPlan =
+        profile?.plano_source === "cakto" &&
+        expiresAt !== null &&
+        Number.isFinite(expiresAt) &&
+        expiresAt <= Date.now();
+      const plan = isExpiredCaktoPlan ? "gratis" : storedPlan;
       setState({
         plan,
         status: plan === "gratis" ? "inactive" : "active",
