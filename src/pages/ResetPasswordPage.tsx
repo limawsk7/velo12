@@ -17,33 +17,59 @@ const ResetPasswordPage = () => {
     let cancelled = false;
 
     const prepareRecoverySession = async () => {
+      let recoveryError: string | null = null;
+
       try {
         const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ""));
+        const queryParams = new URLSearchParams(window.location.search);
+        const authError = hashParams.get("error_description") || queryParams.get("error_description");
+        const authErrorCode = hashParams.get("error_code") || queryParams.get("error_code");
+
+        if (authError || authErrorCode) {
+          throw new Error(decodeURIComponent((authError || authErrorCode || "Link inválido").replace(/\+/g, " ")));
+        }
+
+        const tokenHash = queryParams.get("token_hash") || hashParams.get("token_hash");
         const accessToken = hashParams.get("access_token");
         const refreshToken = hashParams.get("refresh_token");
-        const code = new URLSearchParams(window.location.search).get("code");
+        const code = queryParams.get("code");
 
-        if (accessToken && refreshToken) {
+        if (tokenHash) {
+          const { error } = await supabase.auth.verifyOtp({
+            token_hash: tokenHash,
+            type: "recovery",
+          });
+          if (error) throw error;
+        } else if (accessToken && refreshToken) {
           const { error } = await supabase.auth.setSession({
             access_token: accessToken,
             refresh_token: refreshToken,
           });
           if (error) throw error;
-          window.history.replaceState({}, document.title, window.location.pathname);
         } else if (code) {
           const { error } = await supabase.auth.exchangeCodeForSession(code);
           if (error) throw error;
-          window.history.replaceState({}, document.title, window.location.pathname);
-        } else {
-          const { data } = await supabase.auth.getSession();
-          if (!data.session) {
-            veloToast.error("Link de recuperação inválido ou expirado.");
-          }
         }
-      } catch (error) {
-        veloToast.error(error instanceof Error ? error.message : "Não foi possível validar o link.");
-      } finally {
+
+        const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+        if (sessionError) throw sessionError;
+        if (!sessionData.session) {
+          throw new Error("Não foi possível validar o link. Solicite uma nova recuperação de senha.");
+        }
+
+        const { data: userData, error: userError } = await supabase.auth.getUser();
+        if (userError || !userData.user) {
+          throw userError || new Error("A sessão de recuperação não pertence a uma conta válida.");
+        }
+
+        window.history.replaceState({}, document.title, window.location.pathname);
         if (!cancelled) setSessionReady(true);
+      } catch (error) {
+        recoveryError = error instanceof Error ? error.message : "Não foi possível validar o link.";
+        if (!cancelled) {
+          setSessionReady(false);
+          veloToast.error(recoveryError);
+        }
       }
     };
 
