@@ -15,7 +15,7 @@ export type PlanKey = "gratis" | "base" | "pro" | "business";
 export type PlanLimits = {
   /** Anúncios ativos no Mercado Livre. */
   mlActiveListings: number | null;
-  /** Novas publicações no Mercado Livre por mês. */
+  /** Publicações feitas pelo Fornece Cloud por mês. */
   mlPublicationsPerMonth: number | null;
   /** Publicar vários anúncios de uma vez. */
   mlBulkPublish: boolean;
