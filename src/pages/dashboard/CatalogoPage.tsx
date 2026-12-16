@@ -20,7 +20,6 @@ import {
   Info,
   Package,
   MoreHorizontal,
-  PlayCircle,
 } from "lucide-react";
 import {
   AreaChart,
@@ -55,19 +54,11 @@ import {
   removeProductFromCollection,
 } from "@/lib/collectionsApi";
 import AtlasAvatarIcon from "@/components/dashboard/AtlasAvatarIcon";
-import VideoTutorialModal from "@/components/dashboard/VideoTutorialModal";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/contexts/AuthContext";
 import { trackPrimeiroProdutoVisto } from "@/lib/signupFunnel";
 import { useAtlasChat } from "@/contexts/AtlasChatContext";
 import { useCatalogFavorites } from "@/hooks/useCatalogFavorites";
-
-const TUTORIAL_CATALOGO = {
-  src: "https://www.youtube.com/embed/CtU-zqb0SM4?rel=0&modestbranding=1",
-  aspectPadding: "56.25%",
-  title: "Tutorial do catálogo",
-  description: "Veja como encontrar e importar produtos no catálogo Velo.",
-} as const;
 
 type CatalogProductRow = Database["public"]["Tables"]["catalog_products"]["Row"];
 
@@ -989,7 +980,6 @@ const CatalogoPage = () => {
 
   const [collectionToggleLoadingId, setCollectionToggleLoadingId] = useState<string | null>(null);
   const [atlasResults, setAtlasResults] = useState<AtlasResults | null>(null);
-  const [tutorialOpen, setTutorialOpen] = useState(false);
   const [isSyncingC7, setIsSyncingC7] = useState(false);
   const [catalogRefreshKey, setCatalogRefreshKey] = useState(0);
   // Recebe resultados Atlas vindos de outra página (ex: DashboardHomePage)
@@ -1540,16 +1530,6 @@ const CatalogoPage = () => {
                   <RefreshCw aria-hidden="true" size={15} className={isSyncingC7 ? "animate-spin" : ""} />
                   <span>{isSyncingC7 ? "Atualizando..." : "Atualizar catálogo"}</span>
                 </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => setTutorialOpen(true)}
-                  aria-label="Ver tutorial do catálogo"
-                  className="inline-flex h-9 gap-2 border-black/[0.09] bg-white/95 px-3 font-semibold text-[#101114] shadow-[0_3px_8px_rgba(15,23,42,0.07)] hover:bg-white dark:border-white/15 dark:bg-[#151C28] dark:text-white dark:hover:bg-[#202A38]"
-                >
-                  <PlayCircle aria-hidden="true" size={17} />
-                  Ver tutorial
-                </Button>
               </div>
             </header>
 
@@ -1880,14 +1860,6 @@ const CatalogoPage = () => {
             </section>
         </>
       </section>
-      <VideoTutorialModal
-        open={tutorialOpen}
-        onClose={() => setTutorialOpen(false)}
-        title={TUTORIAL_CATALOGO.title}
-        description={TUTORIAL_CATALOGO.description}
-        src={TUTORIAL_CATALOGO.src}
-        aspectPadding={TUTORIAL_CATALOGO.aspectPadding}
-      />
     </div>
     </>
   );
