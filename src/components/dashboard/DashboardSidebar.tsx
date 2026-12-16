@@ -51,7 +51,7 @@ const baseNavItems: NavItem[] = [
       { id: "produtos-em-alta", label: "Produtos em Alta", icon: TrendingUp, to: "/dashboard/produtos-em-alta" },
     ],
   },
-  { id: "publicacoes", label: "Publicações", icon: Archive, to: "/dashboard/publicacoes" },
+  {\n    id: "ia",\n    label: "IA",\n    icon: Sparkles,\n    children: [\n      { id: "imagens-ia", label: "Imagens com IA", icon: ImageIcon, to: "/dashboard/imagens-ia" },\n      { id: "avatares", label: "Avatares", icon: ScanFace, to: "/dashboard/avatares" },\n    ],\n  },\n  { id: "publicacoes", label: "Publicações", icon: Archive, to: "/dashboard/publicacoes" },
   { id: "pedidos", label: "Pedidos", icon: Copy, to: "/dashboard/pedidos" },
   { id: "imagens-ia", label: "Imagens com IA", icon: ImageIcon, to: "/dashboard/imagens-ia" },
   { id: "avatares", label: "Avatares", icon: ScanFace, to: "/dashboard/avatares" },
