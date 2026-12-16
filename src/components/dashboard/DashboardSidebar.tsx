@@ -377,6 +377,13 @@ const DashboardSidebar = () => {
       items.push(storesNavItem);
       // "Editar minha loja (beta)" removido da sidebar; o fluxo principal começa em /comecar.
     }
+    const notesItem: NavItem = { id: "notas", label: "Notas", icon: NotebookText, to: "/dashboard/notas" };
+    const storesIndex = items.findIndex((item) => item.id === "lojas");
+    if (storesIndex >= 0) items.splice(storesIndex + 1, 0, notesItem);
+    else {
+      const ordersIndex = items.findIndex((item) => item.id === "pedidos");
+      items.splice(ordersIndex + 1, 0, notesItem);
+    }
     return items;
   }, [hasAffiliateApplication, isAdmin]);
 
