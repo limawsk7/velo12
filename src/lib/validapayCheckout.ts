@@ -24,7 +24,7 @@ const CAKTO_CHECKOUTS: Record<VelloPlanId, string> = {
 // Os planos atuais são compras únicas com períodos de acesso definidos na Cakto.
 // Mantemos o retorno compatível para telas antigas de upgrade, que então seguem
 // para o checkout oficial em vez de chamar a antiga função ValidaPay inexistente.
-export async function requestPlanUpgrade(): Promise<UpgradeQuote> {
+export async function requestPlanUpgrade(_body: Record<string, unknown> = {}): Promise<UpgradeQuote> {
   return { upgrade: false };
 }
 
