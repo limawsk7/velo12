@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { VELO_PLAN_PRICES, billingCycleForPlan } from "./planPricing";
 import { LIFETIME_PLANS, lifetimePaymentMatches, lifetimePeriod } from "../../supabase/functions/_shared/lifetimePlans";
 
-describe("oferta vitalícia", () => {
+describe("preços e períodos dos planos", () => {
   it.each([
     ["base", 97, 97], ["pro", 149.9, 149.9], ["business", 297, 297],
   ] as const)("vitalício %s custa o valor definido e a referência é 20% maior", (plan, amount, reference) => {
@@ -32,7 +32,9 @@ describe("oferta vitalícia", () => {
     expect(lifetimePaymentMatches(297, 296.99)).toBe(false);
     expect(lifetimePaymentMatches(297, null)).toBe(false);
   });
-  it("Business não obriga novos compradores a contratar anual", () => {
-    expect(billingCycleForPlan("business")).toBe("monthly");
+  it("Business é vitalício e Base/Pro têm períodos definidos", () => {
+    expect(billingCycleForPlan("base")).toBe("monthly");
+    expect(billingCycleForPlan("pro")).toBe("monthly");
+    expect(billingCycleForPlan("business")).toBe("lifetime");
   });
 });
