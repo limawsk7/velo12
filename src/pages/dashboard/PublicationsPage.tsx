@@ -140,6 +140,7 @@ const PublicationsPage = () => {
       let statusIndex = 0;
       let offset = 0;
       let total = 0;
+      let updatedExisting = 0;
       let linked = 0;
       let unmatched = 0;
       let finished = false;
@@ -152,7 +153,8 @@ const PublicationsPage = () => {
           throw new Error(detail?.error ?? error.message ?? "Falha ao ler uma página de anúncios.");
         }
         if (!data?.ok) throw new Error(data?.error ?? "A leitura dos anúncios não foi concluída.");
-        total += Number(data.imported_ml_items ?? 0);
+        total += Number(data.synced_ml_items ?? data.imported_ml_items ?? 0);
+        updatedExisting += Number(data.updated_existing_ml_items ?? 0);
         linked += Number(data.linked_c7_products ?? 0);
         unmatched += Number(data.unmatched_ml_items ?? 0);
         statusIndex = Number(data.status_index ?? statusIndex);
@@ -161,7 +163,7 @@ const PublicationsPage = () => {
       }
       if (!finished) throw new Error("A leitura foi pausada por segurança. Clique novamente para continuar.");
       await refetch();
-      veloToast.success(`Leitura concluída: ${total} novos anúncios importados, ${linked} vinculados à C7Drop e ${unmatched} sem correspondência automática.`);
+      veloToast.success(`Sincronização concluída: ${total} anúncios conferidos, ${updatedExisting} registros existentes atualizados, ${linked} correspondências C7 identificadas e ${unmatched} sem correspondência automática.`);
     } catch (error) {
       const message = error instanceof Error ? error.message : "Falha ao importar anúncios do Mercado Livre.";
       veloToast.error(message);
