@@ -143,7 +143,7 @@ const PublicationsPage = () => {
       let linked = 0;
       let unmatched = 0;
       let finished = false;
-      for (let page = 0; page < 200 && !finished; page++) {
+      for (let page = 0; page < 250 && !finished; page++) {
         const { data, error } = await supabase.functions.invoke("stock-sync-manual", {
           body: { action: "import_only", status_index: statusIndex, offset },
         });
