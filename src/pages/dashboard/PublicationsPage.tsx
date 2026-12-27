@@ -61,7 +61,8 @@ const PublicationsPage = () => {
   const [searchQuery, setSearchQuery] = useState("");
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
   const [deletingId, setDeletingId] = useState<string | null>(null);
-  const [openActionId, setOpenActionId] = useState<string | null>(null);\n  const [syncingStock, setSyncingStock] = useState(false);
+  const [openActionId, setOpenActionId] = useState<string | null>(null);
+  const [syncingStock, setSyncingStock] = useState(false);
 
   // ── Query ──────────────────────────────────────────────────────────────────
   const { data: publications, isLoading, refetch } = useQuery({
