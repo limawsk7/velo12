@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import {
-  Search, ChevronDown, Grid3x3, List, Package, ExternalLink, ArrowUpRight, MoreHorizontal, Pencil, Trash2,
+  Search, ChevronDown, Grid3x3, List, Package, ExternalLink, ArrowUpRight, MoreHorizontal, Pencil, Trash2, RefreshCw,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
@@ -61,7 +61,7 @@ const PublicationsPage = () => {
   const [searchQuery, setSearchQuery] = useState("");
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
   const [deletingId, setDeletingId] = useState<string | null>(null);
-  const [openActionId, setOpenActionId] = useState<string | null>(null);
+  const [openActionId, setOpenActionId] = useState<string | null>(null);\n  const [syncingStock, setSyncingStock] = useState(false);
 
   // ── Query ──────────────────────────────────────────────────────────────────
   const { data: publications, isLoading, refetch } = useQuery({
@@ -129,6 +129,30 @@ const PublicationsPage = () => {
 
     veloToast.success("Publicação excluída.");
     void refetch();
+  };
+
+  const handleManualStockSync = async () => {
+    if (!user?.id || syncingStock) return;
+    setSyncingStock(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("stock-sync-manual", { body: {} });
+      if (error) throw error;
+      if (!data?.ok) throw new Error(data?.error ?? "A sincronização não foi concluída.");
+      await refetch();
+      const updated = Number(data.ml_items_updated ?? 0);
+      const zeroed = Number(data.ml_items_zeroed_or_paused ?? 0);
+      const errors = Number(data.errors ?? 0);
+      if (errors > 0) {
+        veloToast.error(`Atualização concluída com ${errors} erro(s). ${updated} anúncios processados; ${zeroed} zerados/pausados.`);
+      } else {
+        veloToast.success(`Estoque atualizado! ${updated} anúncios verificados; ${zeroed} zerados/pausados.`);
+      }
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Falha ao atualizar o estoque.";
+      veloToast.error(message);
+    } finally {
+      setSyncingStock(false);
+    }
   };
 
   const all = publications ?? [];
@@ -212,6 +236,17 @@ const PublicationsPage = () => {
         ))}
 
         <div className="hidden xl:block xl:flex-1" />
+
+        <button
+          type="button"
+          onClick={() => void handleManualStockSync()}
+          disabled={syncingStock || !user}
+          className="inline-flex h-9 shrink-0 items-center justify-center gap-2 rounded-full bg-[#2563EB] px-4 text-[11px] font-semibold text-white shadow-[0_6px_14px_rgba(37,99,235,0.16)] transition-colors hover:bg-[#1D4ED8] disabled:cursor-wait disabled:opacity-60"
+          aria-label="Atualizar estoque agora"
+        >
+          <RefreshCw size={14} strokeWidth={2} className={syncingStock ? "animate-spin" : ""} />
+          {syncingStock ? "Atualizando..." : "Atualizar estoque"}
+        </button>
 
         <div className="hidden shrink-0 items-center gap-1 rounded-full border border-black/[0.08] bg-white p-1 shadow-[0_8px_18px_rgba(17,17,17,0.035)] sm:flex">
           <button
