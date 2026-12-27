@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import {
-  Search, ChevronDown, Grid3x3, List, Package, ExternalLink, ArrowUpRight, MoreHorizontal, Pencil, Trash2, RefreshCw,
+  Search, ChevronDown, Grid3x3, List, Package, ExternalLink, ArrowUpRight, MoreHorizontal, Pencil, Trash2, RefreshCw, CloudDownload,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
@@ -63,6 +63,7 @@ const PublicationsPage = () => {
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [openActionId, setOpenActionId] = useState<string | null>(null);
   const [syncingStock, setSyncingStock] = useState(false);
+  const [importingListings, setImportingListings] = useState(false);
 
   // ── Query ──────────────────────────────────────────────────────────────────
   const { data: publications, isLoading, refetch } = useQuery({
@@ -130,6 +131,26 @@ const PublicationsPage = () => {
 
     veloToast.success("Publicação excluída.");
     void refetch();
+  };
+
+  const handleImportMercadoLivreListings = async () => {
+    if (!user?.id || importingListings) return;
+    setImportingListings(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("stock-sync-manual", { body: { action: "import_only" } });
+      if (error) throw error;
+      if (!data?.ok) throw new Error(data?.error ?? "A leitura dos anúncios não foi concluída.");
+      await refetch();
+      const total = Number(data.imported_ml_items ?? 0);
+      const linked = Number(data.linked_c7_products ?? 0);
+      const unmatched = Number(data.unmatched_ml_items ?? 0);
+      veloToast.success(`Leitura concluída: ${total} anúncios encontrados, ${linked} vinculados à C7Drop e ${unmatched} sem correspondência automática.`);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Falha ao importar anúncios do Mercado Livre.";
+      veloToast.error(message);
+    } finally {
+      setImportingListings(false);
+    }
   };
 
   const handleManualStockSync = async () => {
@@ -237,6 +258,17 @@ const PublicationsPage = () => {
         ))}
 
         <div className="hidden xl:block xl:flex-1" />
+
+        <button
+          type="button"
+          onClick={() => void handleImportMercadoLivreListings()}
+          disabled={importingListings || !user}
+          className="inline-flex h-9 shrink-0 items-center justify-center gap-2 rounded-full border border-[#2563EB]/20 bg-white px-4 text-[11px] font-semibold text-[#2563EB] shadow-[0_6px_14px_rgba(37,99,235,0.08)] transition-colors hover:bg-[#EFF6FF] disabled:cursor-wait disabled:opacity-60"
+          aria-label="Ler anúncios do Mercado Livre"
+        >
+          <CloudDownload size={14} strokeWidth={2} className={importingListings ? "animate-pulse" : ""} />
+          {importingListings ? "Lendo anúncios..." : "Ler anúncios do Mercado Livre"}
+        </button>
 
         <button
           type="button"
