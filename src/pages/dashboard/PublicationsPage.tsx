@@ -137,14 +137,31 @@ const PublicationsPage = () => {
     if (!user?.id || importingListings) return;
     setImportingListings(true);
     try {
-      const { data, error } = await supabase.functions.invoke("stock-sync-manual", { body: { action: "import_only" } });
-      if (error) throw error;
-      if (!data?.ok) throw new Error(data?.error ?? "A leitura dos anúncios não foi concluída.");
+      let statusIndex = 0;
+      let offset = 0;
+      let total = 0;
+      let linked = 0;
+      let unmatched = 0;
+      let finished = false;
+      for (let page = 0; page < 200 && !finished; page++) {
+        const { data, error } = await supabase.functions.invoke("stock-sync-manual", {
+          body: { action: "import_only", status_index: statusIndex, offset },
+        });
+        if (error) {
+          const detail = await (error as any).context?.json?.().catch?.(() => null);
+          throw new Error(detail?.error ?? error.message ?? "Falha ao ler uma página de anúncios.");
+        }
+        if (!data?.ok) throw new Error(data?.error ?? "A leitura dos anúncios não foi concluída.");
+        total += Number(data.imported_ml_items ?? 0);
+        linked += Number(data.linked_c7_products ?? 0);
+        unmatched += Number(data.unmatched_ml_items ?? 0);
+        statusIndex = Number(data.status_index ?? statusIndex);
+        offset = Number(data.offset ?? offset);
+        finished = Boolean(data.done);
+      }
+      if (!finished) throw new Error("A leitura foi pausada por segurança. Clique novamente para continuar.");
       await refetch();
-      const total = Number(data.imported_ml_items ?? 0);
-      const linked = Number(data.linked_c7_products ?? 0);
-      const unmatched = Number(data.unmatched_ml_items ?? 0);
-      veloToast.success(`Leitura concluída: ${total} anúncios encontrados, ${linked} vinculados à C7Drop e ${unmatched} sem correspondência automática.`);
+      veloToast.success(`Leitura concluída: ${total} novos anúncios importados, ${linked} vinculados à C7Drop e ${unmatched} sem correspondência automática.`);
     } catch (error) {
       const message = error instanceof Error ? error.message : "Falha ao importar anúncios do Mercado Livre.";
       veloToast.error(message);
